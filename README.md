@@ -16,6 +16,7 @@ carries on without being asked.
 ```
 shared/     used by every area
   pi/extensions/workers.ts          worker_spawn, worker_list, worker_send, worker_result, worker_close
+  pi/extensions/self-reload.ts      reloads Pi when this package's files change
   pi/skills/orchestrate-workers/    how an orchestrator uses them
   rex/workers.lua                   the Rex side of each tool (rex do script)
   rex/watch.lua                     prints worker status changes (rex do --all script)
@@ -53,9 +54,13 @@ skills, extensions, or tabs there.
   data besides their label, so the label holds it. Each orchestrator Pi sees and acts on only its
   own workers: `worker_list`, the status-bar count and "Worker update" messages cover only them,
   and `worker_result`, `worker_send` and `worker_close` refuse any other worker ("worker X belongs
-  to another Pi session"). The check happens in `workers.lua`, where the owner is read. The owner
-  is the session ID at the time of the call, so after `/new`, `/resume` or a fork the session sees
-  only the workers it started itself. A block without an owner is no one's worker.
+  to another Pi session"). Rex enforces this, not the extension: every `workers.lua` op and the
+  `watch.lua` watcher take the caller's session ID as `owner` and act on or report only that
+  owner's workers. Without an owner both fail with "this Pi's pi-rex-workers extension is outdated,
+  run /reload in it", so a Pi running old code gets an error instead of other sessions' updates.
+  `/new`, `/resume` and a fork start a new extension instance, whose tools and watcher use the new
+  session ID, so that session sees only the workers it started itself. A block without an owner is
+  no one's worker.
 - A worker's ID is `host:project/name`, for example `server:smolcapital/fix-footer-a1b2`. Its Pi
   session ID is `<area>-<project>-<name>`, which is how `worker_result` finds its session file.
 - The personal orchestrators start with `-t 'read,grep,find,ls,worker_*'`: they can read and
@@ -96,6 +101,19 @@ rex do cockpit
 ```
 
 Pi asks once per orchestrator folder to trust its `.pi/settings.json`.
+
+## Updates
+
+A running Pi keeps the extension code it loaded at startup. To keep every orchestrator current,
+the extension watches its own files (`shared/pi/extensions`, `shared/rex`, `shared/pi/skills`).
+After a change, such as a `git pull`, it waits 2 s for the writes to finish and then reloads Pi
+(the same as `/reload`): at once if Pi is idle, otherwise when the agent's run settles, never
+mid-turn. It shows "pi-rex-workers updated, reloaded". Text in the editor is kept.
+
+A Pi started before self-reload existed (before the commit that added `self-reload.ts`) can't
+reload itself: type `/reload` in it once. Until then its watcher fails (silently, retrying every
+15 s) and it gets no "Worker update" messages at all, its own included; a Pi older than per-session
+owners also gets the "extension is outdated" error from every worker tool.
 
 ## Limits
 

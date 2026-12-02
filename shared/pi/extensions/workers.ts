@@ -3,7 +3,7 @@
 // shared/rex/*.lua; this file only maps tools to those scripts and relays status changes.
 // Each worker belongs to the Pi session that spawned it (its ID at the time of the call). Tools,
 // the status count and "Worker update" messages cover only the current session's workers; Rex
-// enforces that (workers.lua, watch.lua).
+// enforces that (workers.lua, watch.lua). Pi reloads itself when this package changes (self-reload.ts).
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
+import { selfReload } from "./self-reload.ts";
 
 interface Host {
   /** Rex host label. Absent means this machine. */
@@ -46,6 +47,8 @@ interface WatchEvent extends Partial<Status> {
 }
 
 const REX_DIR = fileURLToPath(new URL("../../rex/", import.meta.url));
+/** This package's code and skills: a change to any of them reloads Pi. */
+const PACKAGE_DIRS = [fileURLToPath(new URL("./", import.meta.url)), REX_DIR, fileURLToPath(new URL("../skills/", import.meta.url))];
 /** States the orchestrator is told about. */
 const NOTIFY = new Set(["done", "blocked", "error", "exited"]);
 const WATCH_RESTART_MS = 15_000;
@@ -64,6 +67,7 @@ export default function (pi: ExtensionAPI) {
   if (!config.model) throw new Error(`workers.json is missing "model" (the workers' model, as provider/id)`);
   const hostNames = Object.keys(config.hosts);
   const prefix = `${config.area}/`;
+  selfReload(pi, PACKAGE_DIRS);
 
   const rexArgs = (host: Host, rest: string[]) => [...(host.rex ? ["-S", host.rex] : []), ...rest];
 

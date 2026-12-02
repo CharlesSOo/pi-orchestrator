@@ -30,8 +30,13 @@ knowledge a server worker needs to it; the worker's result comes back here.
 
 Worker IDs look like `server:myproject/fix-login-a1b2`. Workers belong to the Pi session that
 started them: `worker_list` and "Worker update" messages show only yours, and the other tools
-refuse a worker of another session. Other orchestrators in this folder have their own; leave them
-alone. After `/new` or `/resume` you see only workers that session started.
+refuse a worker of another session. Rex does the filtering, per session. Other orchestrators in
+this folder have their own; leave them alone. After `/new` or `/resume` you see only workers that
+session started.
+
+Pi reloads itself when this package is updated, as soon as it is idle ("pi-rex-workers updated,
+reloaded"). If a worker tool fails with "this Pi's pi-rex-workers extension is outdated, run
+/reload in it", tell the user to type `/reload`; you can't run it yourself.
 
 If a worker's Pi exits, the update or the `worker_spawn` error carries the last lines it printed.
 Read them before retrying, then `worker_close` the dead worker.
