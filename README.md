@@ -20,11 +20,11 @@ shared/     used by every area
   pi/skills/orchestrate-workers/    how an orchestrator uses them
   rex/workers.lua                   the Rex side of each tool (rex do script)
   rex/watch.lua                     prints worker status changes (rex do --all script)
-  rex/cockpit.lua                   `cockpit` action: opens the orchestrator tabs
+  rex/cockpit.lua                   `cockpit` action: opens the orchestrator tabs; Pi resume rules
   rex/install.lua                   sets up an area's orchestrator folders
 personal/   SC (Smol Capital) and CL (clients)
   pi/sc/  pi/cl/                    each orchestrator's AGENTS.md and workers.json
-  rex/tabs.lua                      its tabs: label, folder, how Pi is started
+  rex/tabs.lua                      its tabs: label, folder, the flags Pi starts with
 el/         Enrich Layer
   pi/orchestrator/                  AGENTS.md and workers.json
   rex/tabs.lua
@@ -63,8 +63,17 @@ skills, extensions, or tabs there.
   no one's worker.
 - A worker's ID is `host:project/name`, for example `server:smolcapital/fix-footer-a1b2`. Its Pi
   session ID is `<area>-<project>-<name>`, which is how `worker_result` finds its session file.
+- An orchestrator tab has three panes in the same folder, one large on the left and two on the
+  right, and each runs its own Pi: a new Pi session per pane, each with its own workers. A pane's
+  Pi is known by its session ID, never by the folder.
 - The personal orchestrators start with `-t 'read,grep,find,ls,worker_*'`: they can read and
-  delegate, and have no shell or file edits. EL chooses its own in `el/rex/tabs.lua`.
+  delegate, and have no shell or file edits. EL chooses its own `flags` in `el/rex/tabs.lua`.
+- Pi is never started with `--continue`: it resumes the folder's latest session, which with three
+  Pis in one folder can be another pane's conversation.
+- Each running Pi tells Rex how to resume it (`pi --session <uuid>` and its flags). `cockpit.lua`
+  sets a Rex resume rule for plain `pi` and one for each flag list in the tabs, so after Rex or the
+  Mac restarts, every pane comes back on its own session. A Pi started with other flags comes back
+  as a plain shell.
 
 ## `workers.json`
 
@@ -96,7 +105,8 @@ skills, extensions, or tabs there.
 rex do shared/rex/install.lua area=personal
 rex do shared/rex/install.lua area=el        # run from an EL session
 
-# 3. Open the tabs in the current Rex session. Tabs that already exist are left alone.
+# 3. Open the tabs in the current Rex session, with a new Pi in each pane. Tabs that already
+#    exist are left alone.
 rex do cockpit
 ```
 
