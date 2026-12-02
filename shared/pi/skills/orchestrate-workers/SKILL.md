@@ -28,5 +28,10 @@ knowledge a server worker needs to it; the worker's result comes back here.
 6. **Close** finished workers with `worker_close` once their result is read, then report to the
    user: what was done, what was verified, and what is still open.
 
-Worker IDs look like `server:myproject/fix-login-a1b2`. `worker_list` shows every worker in this
-area, including ones started before this session.
+Worker IDs look like `server:myproject/fix-login-a1b2`. Workers belong to the Pi session that
+started them: `worker_list` and "Worker update" messages show only yours, and the other tools
+refuse a worker of another session. Other orchestrators in this folder have their own; leave them
+alone. After `/new` or `/resume` you see only workers that session started.
+
+If a worker's Pi exits, the update or the `worker_spawn` error carries the last lines it printed.
+Read them before retrying, then `worker_close` the dead worker.

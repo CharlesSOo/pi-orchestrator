@@ -27,7 +27,10 @@ personal/   SC (Smol Capital) and CL (clients)
 el/         Enrich Layer
   pi/orchestrator/                  AGENTS.md and workers.json
   rex/tabs.lua
+tests/      bun test; rex.test.ts runs against the local Rex server (sessions test/it-*)
 ```
+
+`bun install`, then `bun test` and `bun run typecheck`.
 
 The two areas don't have to match. Each owns its `pi/` and `rex/` folders and can add its own
 skills, extensions, or tabs there.
@@ -43,8 +46,16 @@ skills, extensions, or tabs there.
 - An orchestrator folder is a Pi project. `pi install -l` puts this package in that folder's
   `.pi/settings.json` only, so no other Pi session loads it. The extension does nothing in a
   folder without a `workers.json`.
-- A worker is a terminal block labelled with the worker's name, in the Rex session labelled
-  `<area>/<project>` on the host. Rex is the record of which workers exist; nothing else stores it.
+- A worker is a terminal block labelled `<name>@<owner>`, in its own tab (window) labelled
+  `<name>`, in the Rex session labelled `<area>/<project>` on the host. Rex is the record of which
+  workers exist and who owns them; nothing else stores it.
+- `<owner>` is the ID of the orchestrator Pi session that spawned the worker. Rex blocks carry no
+  data besides their label, so the label holds it. Each orchestrator Pi sees and acts on only its
+  own workers: `worker_list`, the status-bar count and "Worker update" messages cover only them,
+  and `worker_result`, `worker_send` and `worker_close` refuse any other worker ("worker X belongs
+  to another Pi session"). The check happens in `workers.lua`, where the owner is read. The owner
+  is the session ID at the time of the call, so after `/new`, `/resume` or a fork the session sees
+  only the workers it started itself. A block without an owner is no one's worker.
 - A worker's ID is `host:project/name`, for example `server:smolcapital/fix-footer-a1b2`. Its Pi
   session ID is `<area>-<project>-<name>`, which is how `worker_result` finds its session file.
 - The personal orchestrators start with `-t 'read,grep,find,ls,worker_*'`: they can read and
@@ -91,5 +102,9 @@ Pi asks once per orchestrator folder to trust its `.pi/settings.json`.
 - Each call to a remote host opens its own Rex connection (about 4 seconds over ssh), so a tool
   call on `server` takes that long. The watcher keeps one connection open per host.
 - `worker_result` reads the last 200 KB of the worker's session file.
+- A worker's tab stays open when its Pi exits, showing it as `exited` until `worker_close`. The
+  last 20 lines it printed come with the error from `worker_spawn` (if Pi exits within its 2.5 s
+  check) or with the "Worker update" (if the watcher sees the exit later). On `allthings` Pi
+  takes about 14 s to start, so a bad flag there is reported by the watcher.
 - While the Mac sleeps, workers on the server keep running. On wake the watcher reconnects and
   reports what changed.

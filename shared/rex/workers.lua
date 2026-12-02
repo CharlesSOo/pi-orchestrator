@@ -1,14 +1,25 @@
 -- Worker operations against one Rex server, each in a single connection.
 --   rex [-S HOST] do workers.lua --args '{"op":"list","prefix":"sc/"}'
--- A worker is a terminal block labelled NAME in the session labelled AREA/PROJECT, running Pi.
+-- A worker is a terminal block labelled NAME@OWNER in the session labelled AREA/PROJECT, running
+-- Pi. OWNER is the ID of the Pi session that spawned it: Rex blocks carry no other data, so the
+-- label is where ownership is recorded. Every op acts only on the caller's (OWNER's) workers.
 --
--- ops: list   { prefix }
---      spawn  { session, name, dir, command }
---      send   { session, name, text }
---      result { session, name, pi_session, bytes? }
---      close  { session, name }
+-- ops: list   { prefix, owner }
+--      spawn  { session, name, owner, dir, command }
+--      send   { session, name, owner, text }
+--      result { session, name, owner, pi_session, bytes? }
+--      close  { session, name, owner }
 local TERM = "com.superlogical.terminal"
+local TAIL_LINES = 20
 local a = rex.args
+if not a.owner or a.owner == "" then error("owner is required", 0) end
+
+-- A worker block's name and owner, from its label. Other blocks (probes, plain shells) give nil.
+-- Keep in sync with watch.lua.
+local function parse(b)
+  if b.creator_name ~= TERM then return nil end
+  return (b.label or ""):match("^([^@]+)@(.+)$")
+end
 
 local function call(method, args)
   local r, err = rex.call(method, args)
@@ -36,11 +47,18 @@ local function blocks_of(sid)
   return call("session.list_blocks", { session_id = sid }).blocks or {}
 end
 
+-- The caller's worker NAME in session LABEL. A worker of another Pi session is refused here, where
+-- its owner is read, so a worker ID alone never grants access.
 local function find(label, name)
   local sid = session_id(label)
   if not sid then error("no session " .. label, 0) end
   for _, b in ipairs(blocks_of(sid)) do
-    if b.label == name then return sid, b.block_id end
+    local n, owner = parse(b)
+    if n == name then
+      if owner ~= a.owner then error("worker " .. name .. " belongs to another Pi session", 0) end
+      return sid, b.block_id
+    end
+    if b.label == name then error("worker " .. name .. " has no owning Pi session", 0) end
   end
   error("no worker " .. name .. " in " .. label, 0)
 end
@@ -82,16 +100,28 @@ local function exited(sid, block_id)
   return p and p.last_exit
 end
 
+-- The last non-blank lines of a block's screen and scrollback: what a program printed before it
+-- ended (its stderr goes to the terminal too). Keep in sync with watch.lua.
+local function tail(sid, block_id)
+  local r = rex.block.call(TERM, "format", { session_id = sid, block_id = block_id, format = "text", trim = true, unwrap = true })
+  local lines = {}
+  for line in ((r and r.content) or ""):gmatch("[^\n]+") do
+    if line:find("%S") then lines[#lines + 1] = line end
+  end
+  return table.concat(lines, "\n", math.max(1, #lines - TAIL_LINES + 1))
+end
+
 if a.op == "list" then
   local out = {}
   for _, s in ipairs(sessions(a.prefix)) do
     for _, b in ipairs(blocks_of(s.session_id)) do
-      if b.creator_name == TERM and (b.label or ""):sub(1, 1) ~= "." then
+      local name, owner = parse(b)
+      if owner == a.owner then
         local rec = status(s.session_id, b.block_id)
         local state = rec.state or "none"
         if exited(s.session_id, b.block_id) then state = "exited" end
         out[#out + 1] = {
-          session = s.label, name = b.label,
+          session = s.label, name = name,
           state = state, kind = rec.kind, msg = rec.msg, updated_at = rec.updated_at,
         }
       end
@@ -104,7 +134,7 @@ if a.op == "spawn" then
   local sid = session_id(a.session)
   if sid then
     for _, b in ipairs(blocks_of(sid)) do
-      if b.label == a.name then error("worker " .. a.name .. " already exists in " .. a.session, 0) end
+      if parse(b) == a.name then error("worker " .. a.name .. " already exists in " .. a.session, 0) end
     end
   end
   -- Check the project folder before starting anything: a worker whose `cd` fails sits in a dead
@@ -120,15 +150,22 @@ if a.op == "spawn" then
     if created then rex.call("session.destroy", { session_id = sid }) end
     error("project folder " .. a.dir .. " does not exist on this host", 0)
   end
-  local layout = { block = { flavor = TERM .. ".shell", label = a.name, options = { command = a.command } } }
+  -- The block stays open when Pi exits (Rex would close it unless Pi failed within 250 ms), so
+  -- what Pi printed can still be read and the worker shows as exited until it is closed.
+  local layout = { block = {
+    flavor = TERM .. ".shell", label = a.name .. "@" .. a.owner,
+    options = { command = a.command, exit = { on_completion = false } },
+  } }
   local r = call("session.new_window", { session_id = sid, window_label = a.name, layout = layout, focus = false })
   local block_id = r.block_ids[1]
-  -- Pi failing at start leaves its block open; report it instead of a silent dead worker.
+  -- Pi failing at start leaves its block open; report it, with what it printed, instead of a
+  -- silent dead worker.
   rex.sleep(2.5)
   local p = exited(sid, block_id)
   if p then
+    local out = tail(sid, block_id)
     rex.call("block.close", { session_id = sid, block_id = block_id })
-    error("worker exited at once (" .. tostring(p.error or p.exit_code) .. ")", 0)
+    error("worker exited at once (" .. tostring(p.error or p.exit_code) .. ")" .. (out ~= "" and (":\n" .. out) or ""), 0)
   end
   return { session_id = sid, block_id = block_id }
 end

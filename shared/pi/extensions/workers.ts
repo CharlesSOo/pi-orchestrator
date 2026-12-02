@@ -1,6 +1,8 @@
 // Orchestrator tools: start Pi workers in Rex sessions and follow them.
 // Active only when the working folder has a workers.json (see README). The Rex side lives in
 // shared/rex/*.lua; this file only maps tools to those scripts and relays status changes.
+// Each worker belongs to the Pi session that spawned it (its ID at the time of the call). Tools,
+// the status count and "Worker update" messages cover only the current session's workers.
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -33,10 +35,18 @@ interface Status {
   state: string;
   kind?: string;
   msg?: string;
+  /** The last lines the worker's terminal printed, sent when its Pi exits. */
+  output?: string;
+}
+
+interface WatchEvent extends Partial<Status> {
+  type: string;
+  snapshot?: boolean;
+  /** The Pi session ID that spawned the worker. */
+  owner?: string;
 }
 
 const REX_DIR = fileURLToPath(new URL("../../rex/", import.meta.url));
-const CONFIG_PATH = join(process.cwd(), "workers.json");
 /** States the orchestrator is told about. */
 const NOTIFY = new Set(["done", "blocked", "error", "exited"]);
 const WATCH_RESTART_MS = 15_000;
@@ -49,8 +59,9 @@ const slug = (s: string) =>
     .replace(/^-+|-+$/g, "");
 
 export default function (pi: ExtensionAPI) {
-  if (!existsSync(CONFIG_PATH)) return;
-  const config = JSON.parse(readFileSync(CONFIG_PATH, "utf8")) as Config;
+  const configPath = join(process.cwd(), "workers.json");
+  if (!existsSync(configPath)) return;
+  const config = JSON.parse(readFileSync(configPath, "utf8")) as Config;
   if (!config.model) throw new Error(`workers.json is missing "model" (the workers' model, as provider/id)`);
   const hostNames = Object.keys(config.hosts);
   const prefix = `${config.area}/`;
@@ -94,6 +105,8 @@ export default function (pi: ExtensionAPI) {
   const text = (t: string) => ({ content: [{ type: "text" as const, text: t }], details: {} });
   const describe = (s: Pick<Status, "state" | "kind" | "msg">) =>
     s.state + (s.kind ? ` (${s.kind})` : "") + (s.msg ? `: ${s.msg}` : "");
+  /** The owner identity: the current Pi session's ID, read at call or event time (it changes on /new, /resume, fork). */
+  const owner = (c: ExtensionContext) => c.sessionManager.getSessionId();
 
   pi.registerTool({
     name: "worker_spawn",
@@ -113,7 +126,7 @@ export default function (pi: ExtensionAPI) {
       host: Type.Optional(Type.String({ description: `One of: ${hostNames.join(", ")}` })),
       name: Type.Optional(Type.String({ description: "Short label for the worker, a few words" })),
     }),
-    async execute(_id, params, signal) {
+    async execute(_id, params, signal, _onUpdate, c) {
       const [hostKey, host] = hostOf(params.host);
       const folder = folderOf(params.project);
       const base = slug(params.name ?? params.task.split(/\s+/).slice(0, 4).join(" ")).slice(0, 32) || "worker";
@@ -124,7 +137,7 @@ export default function (pi: ExtensionAPI) {
         "--model", config.model, "--name", `${params.project}/${name}`, "--session-id", piSession(params.project, name),
         params.task,
       ];
-      await rexDo(host, { op: "spawn", session: prefix + params.project, name, dir, command }, signal);
+      await rexDo(host, { op: "spawn", session: prefix + params.project, name, owner: owner(c), dir, command }, signal);
       return text(`Started ${workerId(hostKey, prefix + params.project, name)} in ${dir}.`);
     },
   });
@@ -132,13 +145,13 @@ export default function (pi: ExtensionAPI) {
   pi.registerTool({
     name: "worker_list",
     label: "List Workers",
-    description: "List this area's workers on every host with their status (working, done, blocked, error, idle).",
+    description: "List the workers this session started, on every host, with their status (working, done, blocked, error, idle).",
     parameters: Type.Object({}),
-    async execute(_id, _params, signal) {
+    async execute(_id, _params, signal, _onUpdate, c) {
       const lines = await Promise.all(
         Object.entries(config.hosts).map(async ([hostKey, host]) => {
           try {
-            const { workers } = await rexDo<{ workers: Status[] }>(host, { op: "list", prefix }, signal);
+            const { workers } = await rexDo<{ workers: Status[] }>(host, { op: "list", prefix, owner: owner(c) }, signal);
             // Rex's JSON encodes an empty Lua table as {}, not [].
             return (Array.isArray(workers) ? workers : []).map((w) => `${workerId(hostKey, w.session, w.name)}  ${describe(w)}`);
           } catch (e) {
@@ -158,9 +171,9 @@ export default function (pi: ExtensionAPI) {
       worker: Type.String({ description: "Worker ID, as host:project/name" }),
       message: Type.String(),
     }),
-    async execute(_id, params, signal) {
+    async execute(_id, params, signal, _onUpdate, c) {
       const w = parseId(params.worker);
-      await rexDo(w.host, { op: "send", session: w.session, name: w.name, text: params.message }, signal);
+      await rexDo(w.host, { op: "send", session: w.session, name: w.name, owner: owner(c), text: params.message }, signal);
       return text(`Sent to ${params.worker}.`);
     },
   });
@@ -170,11 +183,11 @@ export default function (pi: ExtensionAPI) {
     label: "Worker Result",
     description: "Get a worker's status and its latest reply, read from its Pi session.",
     parameters: Type.Object({ worker: Type.String({ description: "Worker ID, as host:project/name" }) }),
-    async execute(_id, params, signal) {
+    async execute(_id, params, signal, _onUpdate, c) {
       const w = parseId(params.worker);
       const r = await rexDo<Status & { base64: string }>(
         w.host,
-        { op: "result", session: w.session, name: w.name, pi_session: piSession(w.project, w.name) },
+        { op: "result", session: w.session, name: w.name, owner: owner(c), pi_session: piSession(w.project, w.name) },
         signal,
       );
       // The first line may be cut off by the byte limit, so lines that fail to parse are skipped.
@@ -197,16 +210,17 @@ export default function (pi: ExtensionAPI) {
     label: "Close Worker",
     description: "Close a worker's tab and end its Pi. Use it once the worker's result has been read and nothing more is needed from it.",
     parameters: Type.Object({ worker: Type.String({ description: "Worker ID, as host:project/name" }) }),
-    async execute(_id, params, signal) {
+    async execute(_id, params, signal, _onUpdate, c) {
       const w = parseId(params.worker);
-      await rexDo(w.host, { op: "close", session: w.session, name: w.name }, signal);
+      await rexDo(w.host, { op: "close", session: w.session, name: w.name, owner: owner(c) }, signal);
       return text(`Closed ${params.worker}.`);
     },
   });
 
-  // Watcher: one long-lived `rex do --all watch.lua` per host prints status changes as JSON lines.
+  // Watcher: one long-lived `rex do --all watch.lua` per host prints status changes of the area's
+  // workers as JSON lines, each with its owner; only this session's workers are counted or reported.
   const watchers = new Map<string, ChildProcess>();
-  const states = new Map<string, string>();
+  const states = new Map<string, { state: string; owner: string }>();
   let ctx: ExtensionContext | undefined;
   let pending: string[] = [];
   let flushTimer: NodeJS.Timeout | undefined;
@@ -221,34 +235,40 @@ export default function (pi: ExtensionAPI) {
   }
 
   function showCounts() {
+    if (!ctx) return;
+    const me = owner(ctx);
     const counts = new Map<string, number>();
-    for (const s of states.values()) counts.set(s, (counts.get(s) ?? 0) + 1);
+    for (const s of states.values()) if (s.owner === me) counts.set(s.state, (counts.get(s.state) ?? 0) + 1);
     const summary = [...counts].map(([s, n]) => `${n} ${s}`).join(", ");
-    ctx?.ui.setStatus("workers", summary ? `workers: ${summary}` : undefined);
+    ctx.ui.setStatus("workers", summary ? `workers: ${summary}` : undefined);
   }
 
   function onLine(hostKey: string, line: string) {
-    let ev: { type: string; snapshot?: boolean } & Partial<Status>;
+    let ev: WatchEvent;
     try {
       ev = JSON.parse(line);
     } catch {
       return; // rex prints a plain "listening" line too
     }
-    if (!ev.session || !ev.name) return;
+    // A block without an owner is no one's worker.
+    if (!ev.session || !ev.name || !ev.owner) return;
     const id = workerId(hostKey, ev.session, ev.name);
-    const before = states.get(id);
+    const before = states.get(id)?.state;
     let note: string | undefined;
     if (ev.type === "closed") {
       states.delete(id);
       if (before && before !== "done") note = `${id} closed while ${before}`;
     } else if (ev.type === "status" && ev.state) {
-      states.set(id, ev.state);
+      states.set(id, { state: ev.state, owner: ev.owner });
       // A snapshot of a worker not seen before is the starting point, not a change.
       const changed = before !== ev.state && !(ev.snapshot && before === undefined);
-      if (changed && NOTIFY.has(ev.state)) note = `${id} ${describe(ev as Status)}`;
+      if (changed && NOTIFY.has(ev.state)) {
+        note = `${id} ${describe(ev as Status)}`;
+        if (ev.output) note += `\n${ev.output.replace(/^/gm, "    ")}`;
+      }
     }
     showCounts();
-    if (!note) return;
+    if (!note || !ctx || ev.owner !== owner(ctx)) return;
     pending.push(note);
     flushTimer ??= setTimeout(flush, NOTIFY_DEBOUNCE_MS);
   }
@@ -274,6 +294,7 @@ export default function (pi: ExtensionAPI) {
   pi.on("session_start", (_event, context) => {
     ctx = context;
     stopped = false;
+    showCounts();
     if (!watchers.size) for (const [hostKey, host] of Object.entries(config.hosts)) watch(hostKey, host);
   });
 
