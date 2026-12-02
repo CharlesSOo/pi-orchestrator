@@ -12,7 +12,10 @@
 local TERM = "com.superlogical.terminal"
 local TAIL_LINES = 20
 local a = rex.args
-if not a.owner or a.owner == "" then error("owner is required", 0) end
+-- A caller without an owner predates per-session workers. Keep in sync with watch.lua.
+if not a.owner or a.owner == "" then
+  error("no owner given: this Pi's pi-rex-workers extension is outdated, run /reload in it", 0)
+end
 
 -- A worker block's name and owner, from its label. Other blocks (probes, plain shells) give nil.
 -- Keep in sync with watch.lua.

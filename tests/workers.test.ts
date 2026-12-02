@@ -1,31 +1,43 @@
 // The extension on its own: rex is faked. The watcher is a fake `rex` on PATH that prints canned
-// watch.lua lines; tool calls go to a fake pi.exec.
+// watch.lua lines for the owner it is given; tool calls go to a fake pi.exec.
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Exec, loadPi, orchestratorDir, until } from "./helpers.ts";
 
 const dir = orchestratorDir();
 const path = process.env.PATH;
 
-const events = [
-  { type: "status", snapshot: true, session: "test/p", name: "a1", owner: "A", state: "working" },
-  { type: "status", snapshot: true, session: "test/p", name: "a3", owner: "A", state: "blocked" },
-  { type: "status", snapshot: true, session: "test/p", name: "b1", owner: "B", state: "working" },
-  { type: "status", snapshot: true, session: "test/p", name: "u1", state: "working" },
-  { type: "ready" },
-  { type: "status", session: "test/p", name: "a1", owner: "A", state: "done" },
-  { type: "status", session: "test/p", name: "a2", owner: "A", state: "exited", msg: "exit status 1", output: "starting\nboom" },
-  { type: "closed", session: "test/p", name: "a3", owner: "A" },
-  { type: "status", session: "test/p", name: "u1", state: "error", msg: "no owner" },
-  { type: "closed", session: "test/p", name: "u1" },
-];
+// What watch.lua prints for each owner. Rex does the filtering; the fake serves owner=X's file.
+const events: Record<string, Record<string, unknown>[]> = {
+  A: [
+    { type: "status", snapshot: true, session: "test/p", name: "a1", state: "working" },
+    { type: "status", snapshot: true, session: "test/p", name: "a3", state: "blocked" },
+    { type: "ready" },
+    { type: "status", session: "test/p", name: "a1", state: "done" },
+    { type: "status", session: "test/p", name: "a2", state: "exited", msg: "exit status 1", output: "starting\nboom" },
+    { type: "closed", session: "test/p", name: "a3" },
+  ],
+  B: [{ type: "status", snapshot: true, session: "test/p", name: "b1", state: "working" }, { type: "ready" }],
+  C: [{ type: "ready" }],
+};
 
 beforeAll(() => {
   const bin = join(dir, "bin");
   mkdirSync(bin);
-  writeFileSync(join(dir, "events.jsonl"), events.map((e) => JSON.stringify(e)).join("\n") + "\n");
-  writeFileSync(join(bin, "rex"), `#!/bin/sh\necho listening\ncat '${join(dir, "events.jsonl")}'\nexec sleep 30\n`);
+  for (const [owner, lines] of Object.entries(events)) {
+    writeFileSync(join(dir, `events-${owner}.jsonl`), lines.map((e) => JSON.stringify(e)).join("\n") + "\n");
+  }
+  // Logs its arguments, then prints the events of the owner it was given.
+  writeFileSync(
+    join(bin, "rex"),
+    `#!/bin/sh
+echo "$*" >> '${join(dir, "rex-calls")}'
+echo listening
+for a in "$@"; do case "$a" in owner=*) cat '${dir}'/events-"\${a#owner=}".jsonl ;; esac; done
+exec sleep 30
+`,
+  );
   chmodSync(join(bin, "rex"), 0o755);
   process.env.PATH = `${bin}:${path}`;
 });
@@ -36,8 +48,12 @@ afterAll(() => {
 const noExec: Exec = async () => {
   throw new Error("unexpected exec");
 };
+const watchCalls = () =>
+  (existsSync(join(dir, "rex-calls")) ? readFileSync(join(dir, "rex-calls"), "utf8") : "")
+    .split("\n")
+    .filter((l) => l.includes("watch.lua"));
 
-test("routing and status count: each session hears only its own workers", async () => {
+test("the watcher runs with the session's ID; a new instance after a session switch uses the new ID", async () => {
   const a = loadPi(dir, "A", noExec);
   const b = loadPi(dir, "B", noExec);
   a.start();
@@ -45,6 +61,10 @@ test("routing and status count: each session hears only its own workers", async 
   try {
     await until(() => a.messages.length > 0, 5000);
     await Bun.sleep(2000); // past the debounce, for anything else that might arrive
+    expect(watchCalls().map((l) => l.replace(/^.* (prefix=\S+ owner=\S+)$/, "$1")).sort()).toEqual([
+      "prefix=test/ owner=A",
+      "prefix=test/ owner=B",
+    ]);
     expect(a.messages).toEqual([
       "Worker update:\n" +
         "local:p/a1 done\n" +
@@ -54,13 +74,22 @@ test("routing and status count: each session hears only its own workers", async 
     expect(b.messages).toEqual([]);
     expect(a.status()).toBe("workers: 1 done, 1 exited");
     expect(b.status()).toBe("workers: 1 working");
-
-    // The owner is the session ID at event time: a session that owns none of them sees none.
-    a.start("C");
-    expect(a.status()).toBeUndefined();
   } finally {
     a.stop();
     b.stop();
+  }
+
+  // /new, /resume or fork: Pi shuts the instance down (above) and loads a new one for session C.
+  const c = loadPi(dir, "C", noExec);
+  c.start("new");
+  try {
+    await until(() => watchCalls().length === 3, 5000);
+    expect(watchCalls()[2]).toEndWith("prefix=test/ owner=C");
+    await Bun.sleep(500);
+    expect(c.status()).toBeUndefined();
+    expect(c.messages).toEqual([]);
+  } finally {
+    c.stop();
   }
 });
 
@@ -75,11 +104,10 @@ test("every op is sent with the calling session's current ID as owner", async ()
   const a = loadPi(dir, "A", exec);
   await a.call("worker_spawn", { project: "p", task: "do it" });
   await a.call("worker_list");
-  a.start("A2"); // /new, /resume or fork
-  await a.call("worker_send", { worker: "local:p/w", message: "hi" });
-  await a.call("worker_result", { worker: "local:p/w" });
-  await a.call("worker_close", { worker: "local:p/w" });
-  a.stop();
+  const a2 = loadPi(dir, "A2", exec); // /new, /resume or fork: a new instance
+  await a2.call("worker_send", { worker: "local:p/w", message: "hi" });
+  await a2.call("worker_result", { worker: "local:p/w" });
+  await a2.call("worker_close", { worker: "local:p/w" });
   expect(calls.map((c) => [c.op, c.owner])).toEqual([
     ["spawn", "A"],
     ["list", "A"],

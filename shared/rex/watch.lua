@@ -1,14 +1,19 @@
--- Print one JSON line whenever a worker's status changes, until stopped.
---   rex [-S HOST] do --all watch.lua prefix=sc/
--- Starts with a snapshot of every worker, so a reader can diff after reconnecting.
--- Every line carries the worker's owner (the Pi session that spawned it); the reader keeps only
--- its own. Blocks without an owner are not workers and are never reported.
+-- Print one JSON line whenever one of OWNER's workers changes status, until stopped.
+--   rex [-S HOST] do --all watch.lua prefix=sc/ owner=<pi-session-id>
+-- Starts with a snapshot of OWNER's workers, so a reader can diff after reconnecting.
+-- Only OWNER's workers (blocks labelled NAME@OWNER) are ever reported; without an owner the
+-- script fails instead of reporting anyone's. Blocks without an owner are not workers.
 local TERM = "com.superlogical.terminal"
 local TAIL_LINES = 20
 local prefix = rex.args.prefix or error("prefix is required", 0)
+-- A caller without an owner predates per-session workers. Keep in sync with workers.lua.
+local me = rex.args.owner
+if not me or me == "" then
+  error("no owner given: this Pi's pi-rex-workers extension is outdated, run /reload in it", 0)
+end
 
 local labels = {} -- session_id -> label, for every session seen
-local blocks = {} -- block_id -> { session, session_id, name, owner }, workers only
+local blocks = {} -- block_id -> { session, session_id, name, owner }, every owner's workers
 
 -- A worker block's name and owner, from its label NAME@OWNER. Keep in sync with workers.lua.
 local function parse(b)
@@ -50,18 +55,22 @@ local function refresh()
   end
 end
 
+-- The worker behind an event, if it is one of OWNER's.
 local function worker(ctx)
-  if blocks[ctx.block_id] then return blocks[ctx.block_id] end
-  if labels[ctx.session_id] ~= nil and not ours(labels[ctx.session_id]) then return nil end
-  refresh()
-  return blocks[ctx.block_id]
+  local w = blocks[ctx.block_id]
+  if not w then
+    if labels[ctx.session_id] ~= nil and not ours(labels[ctx.session_id]) then return nil end
+    refresh()
+    w = blocks[ctx.block_id]
+  end
+  if w and w.owner == me then return w end
 end
 
 rex.on("terminal.program_status_changed", function(ctx, ev)
   local w = worker(ctx)
   if not w then return end
   local rec = ev.record or {}
-  emit{ type = "status", session = w.session, name = w.name, owner = w.owner, state = rec.state, kind = rec.kind, msg = rec.msg }
+  emit{ type = "status", session = w.session, name = w.name, state = rec.state, kind = rec.kind, msg = rec.msg }
 end)
 
 -- Pi exited, or never started (bad folder, missing binary, bad flag): the block stays open with
@@ -70,7 +79,7 @@ rex.on("terminal.child_exited", function(ctx, ev)
   local w = worker(ctx)
   if not w then return end
   emit{
-    type = "status", session = w.session, name = w.name, owner = w.owner, state = "exited",
+    type = "status", session = w.session, name = w.name, state = "exited",
     msg = ev.error or ("exit " .. tostring(ev.exit_code)), output = tail(w.session_id, ctx.block_id),
   }
 end)
@@ -78,17 +87,19 @@ end)
 rex.on("block_closed", function(ctx, ev)
   local id = ev.block_id or ctx.block_id
   local w = blocks[id]
-  if not w then return end
   blocks[id] = nil
-  emit{ type = "closed", session = w.session, name = w.name, owner = w.owner }
+  if not w or w.owner ~= me then return end
+  emit{ type = "closed", session = w.session, name = w.name }
 end)
 
 refresh()
 for id, w in pairs(blocks) do
-  local r = rex.block.call(TERM, "program_status", { session_id = w.session_id, block_id = id })
-  local rec = r and r.records and r.records[1] or {}
-  local p = rex.block.call(TERM, "process", { session_id = w.session_id, block_id = id })
-  local state = (p and p.last_exit) and "exited" or rec.state or "none"
-  emit{ type = "status", snapshot = true, session = w.session, name = w.name, owner = w.owner, state = state, kind = rec.kind, msg = rec.msg }
+  if w.owner == me then
+    local r = rex.block.call(TERM, "program_status", { session_id = w.session_id, block_id = id })
+    local rec = r and r.records and r.records[1] or {}
+    local p = rex.block.call(TERM, "process", { session_id = w.session_id, block_id = id })
+    local state = (p and p.last_exit) and "exited" or rec.state or "none"
+    emit{ type = "status", snapshot = true, session = w.session, name = w.name, state = state, kind = rec.kind, msg = rec.msg }
+  end
 end
 emit{ type = "ready" }

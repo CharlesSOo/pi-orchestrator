@@ -2,7 +2,8 @@
 // Active only when the working folder has a workers.json (see README). The Rex side lives in
 // shared/rex/*.lua; this file only maps tools to those scripts and relays status changes.
 // Each worker belongs to the Pi session that spawned it (its ID at the time of the call). Tools,
-// the status count and "Worker update" messages cover only the current session's workers.
+// the status count and "Worker update" messages cover only the current session's workers; Rex
+// enforces that (workers.lua, watch.lua).
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -42,8 +43,6 @@ interface Status {
 interface WatchEvent extends Partial<Status> {
   type: string;
   snapshot?: boolean;
-  /** The Pi session ID that spawned the worker. */
-  owner?: string;
 }
 
 const REX_DIR = fileURLToPath(new URL("../../rex/", import.meta.url));
@@ -105,7 +104,7 @@ export default function (pi: ExtensionAPI) {
   const text = (t: string) => ({ content: [{ type: "text" as const, text: t }], details: {} });
   const describe = (s: Pick<Status, "state" | "kind" | "msg">) =>
     s.state + (s.kind ? ` (${s.kind})` : "") + (s.msg ? `: ${s.msg}` : "");
-  /** The owner identity: the current Pi session's ID, read at call or event time (it changes on /new, /resume, fork). */
+  /** The owner identity: the current Pi session's ID. /new, /resume and fork start a new extension instance. */
   const owner = (c: ExtensionContext) => c.sessionManager.getSessionId();
 
   pi.registerTool({
@@ -217,11 +216,12 @@ export default function (pi: ExtensionAPI) {
     },
   });
 
-  // Watcher: one long-lived `rex do --all watch.lua` per host prints status changes of the area's
-  // workers as JSON lines, each with its owner; only this session's workers are counted or reported.
+  // Watcher: one long-lived `rex do --all watch.lua` per host prints status changes of this
+  // session's workers as JSON lines. Rex filters by owner; every line here is ours.
   const watchers = new Map<string, ChildProcess>();
-  const states = new Map<string, { state: string; owner: string }>();
+  const states = new Map<string, string>();
   let ctx: ExtensionContext | undefined;
+  let me = "";
   let pending: string[] = [];
   let flushTimer: NodeJS.Timeout | undefined;
   let stopped = false;
@@ -236,9 +236,8 @@ export default function (pi: ExtensionAPI) {
 
   function showCounts() {
     if (!ctx) return;
-    const me = owner(ctx);
     const counts = new Map<string, number>();
-    for (const s of states.values()) if (s.owner === me) counts.set(s.state, (counts.get(s.state) ?? 0) + 1);
+    for (const s of states.values()) counts.set(s, (counts.get(s) ?? 0) + 1);
     const summary = [...counts].map(([s, n]) => `${n} ${s}`).join(", ");
     ctx.ui.setStatus("workers", summary ? `workers: ${summary}` : undefined);
   }
@@ -250,16 +249,15 @@ export default function (pi: ExtensionAPI) {
     } catch {
       return; // rex prints a plain "listening" line too
     }
-    // A block without an owner is no one's worker.
-    if (!ev.session || !ev.name || !ev.owner) return;
+    if (!ev.session || !ev.name) return;
     const id = workerId(hostKey, ev.session, ev.name);
-    const before = states.get(id)?.state;
+    const before = states.get(id);
     let note: string | undefined;
     if (ev.type === "closed") {
       states.delete(id);
       if (before && before !== "done") note = `${id} closed while ${before}`;
     } else if (ev.type === "status" && ev.state) {
-      states.set(id, { state: ev.state, owner: ev.owner });
+      states.set(id, ev.state);
       // A snapshot of a worker not seen before is the starting point, not a change.
       const changed = before !== ev.state && !(ev.snapshot && before === undefined);
       if (changed && NOTIFY.has(ev.state)) {
@@ -268,14 +266,14 @@ export default function (pi: ExtensionAPI) {
       }
     }
     showCounts();
-    if (!note || !ctx || ev.owner !== owner(ctx)) return;
+    if (!note) return;
     pending.push(note);
     flushTimer ??= setTimeout(flush, NOTIFY_DEBOUNCE_MS);
   }
 
   function watch(hostKey: string, host: Host) {
     if (stopped) return;
-    const child = spawn("rex", rexArgs(host, ["do", "--all", join(REX_DIR, "watch.lua"), `prefix=${prefix}`]), {
+    const child = spawn("rex", rexArgs(host, ["do", "--all", join(REX_DIR, "watch.lua"), `prefix=${prefix}`, `owner=${me}`]), {
       stdio: ["ignore", "pipe", "ignore"],
     });
     watchers.set(hostKey, child);
@@ -291,11 +289,13 @@ export default function (pi: ExtensionAPI) {
     child.on("exit", () => setTimeout(() => watch(hostKey, host), WATCH_RESTART_MS).unref());
   }
 
+  // Fired once per instance: /new, /resume, fork and /reload shut this instance down and start a
+  // new one, which watches with its own session ID.
   pi.on("session_start", (_event, context) => {
     ctx = context;
-    stopped = false;
+    me = owner(context);
     showCounts();
-    if (!watchers.size) for (const [hostKey, host] of Object.entries(config.hosts)) watch(hostKey, host);
+    for (const [hostKey, host] of Object.entries(config.hosts)) watch(hostKey, host);
   });
 
   pi.on("session_shutdown", () => {

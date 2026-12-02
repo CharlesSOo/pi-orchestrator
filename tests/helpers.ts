@@ -17,44 +17,70 @@ export function orchestratorDir(projects: string[] = []) {
   return dir;
 }
 
-/** Load the extension in `dir` as Pi session `sessionId`. */
-export function loadPi(dir: string, sessionId: string, exec: Exec) {
+/**
+ * A fake ExtensionAPI and context for Pi session `sessionId`. `messages` holds what the extension
+ * sent as user messages, `commands` what it ran through sendUserMessage with expandPromptTemplates.
+ */
+export function fakePi(sessionId: string, exec: Exec = async () => ({ code: 1, stdout: "", stderr: "no exec" })) {
   const tools = new Map<string, any>();
-  const handlers = new Map<string, (event: unknown, ctx: unknown) => void>();
+  const commands = new Map<string, any>();
+  const handlers = new Map<string, ((event: unknown, ctx: unknown) => void)[]>();
   const messages: string[] = [];
+  const dispatched: string[] = [];
+  const notices: string[] = [];
   let status: string | undefined;
-  let id = sessionId;
+  let idle = true;
   const ctx = {
-    sessionManager: { getSessionId: () => id },
-    isIdle: () => true,
-    ui: { setStatus: (_key: string, text: string | undefined) => (status = text) },
+    sessionManager: { getSessionId: () => sessionId },
+    isIdle: () => idle,
+    ui: {
+      setStatus: (_key: string, text: string | undefined) => (status = text),
+      notify: (text: string) => notices.push(text),
+    },
   };
   const pi = {
     registerTool: (t: { name: string }) => tools.set(t.name, t),
-    on: (event: string, h: (event: unknown, ctx: unknown) => void) => handlers.set(event, h),
+    registerCommand: (name: string, c: unknown) => commands.set(name, c),
+    on: (event: string, h: (event: unknown, ctx: unknown) => void) => handlers.set(event, [...(handlers.get(event) ?? []), h]),
     exec: (cmd: string, args: string[]) => exec(cmd, args),
-    sendUserMessage: (m: string) => messages.push(m),
+    sendUserMessage: (m: string, o?: { expandPromptTemplates?: boolean }) => (o?.expandPromptTemplates ? dispatched : messages).push(m),
   };
-  const cwd = process.cwd();
-  process.chdir(dir);
-  try {
-    workers(pi as unknown as ExtensionAPI);
-  } finally {
-    process.chdir(cwd);
-  }
+  const emit = (event: string, data: Record<string, unknown>) => {
+    for (const h of handlers.get(event) ?? []) h({ type: event, ...data }, ctx);
+  };
   return {
+    api: pi as unknown as ExtensionAPI,
+    tools,
+    commands,
     messages,
+    dispatched,
+    notices,
+    ctx,
     status: () => status,
+    setIdle: (v: boolean) => (idle = v),
+    emit,
     /** Call a tool; resolves to its text, rejects with its error. */
     call: async (name: string, params: Record<string, unknown> = {}) =>
       (await tools.get(name).execute("call", params, undefined, undefined, ctx)).content[0].text as string,
-    /** Become another Pi session (/new, /resume, fork) and fire session_start as Pi does. */
-    start: (newId = id) => {
-      id = newId;
-      handlers.get("session_start")?.({ type: "session_start", reason: "startup" }, ctx);
-    },
-    stop: () => handlers.get("session_shutdown")?.({ type: "session_shutdown", reason: "quit" }, ctx),
+    start: (reason = "startup") => emit("session_start", { reason }),
+    stop: (reason = "quit") => emit("session_shutdown", { reason }),
   };
+}
+
+/**
+ * Load the extension in `dir` as Pi session `sessionId`. As in Pi, an instance serves one session:
+ * /new, /resume and fork stop it and load a new one.
+ */
+export function loadPi(dir: string, sessionId: string, exec?: Exec) {
+  const fake = fakePi(sessionId, exec);
+  const cwd = process.cwd();
+  process.chdir(dir);
+  try {
+    workers(fake.api);
+  } finally {
+    process.chdir(cwd);
+  }
+  return fake;
 }
 
 export async function until(check: () => boolean, ms: number) {

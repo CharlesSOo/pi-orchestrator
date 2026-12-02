@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { type Exec, loadPi, orchestratorDir, until } from "./helpers.ts";
 
 const WORKERS_LUA = join(import.meta.dir, "../shared/rex/workers.lua");
+const WATCH_LUA = join(import.meta.dir, "../shared/rex/watch.lua");
 const project = `it-${randomBytes(3).toString("hex")}`;
 const session = `test/${project}`;
 const dir = orchestratorDir([project]);
@@ -28,6 +29,27 @@ async function lua(args: Record<string, unknown>) {
 }
 const spawnAs = (owner: string, name: string, command: string[]) =>
   lua({ op: "spawn", session, name, owner, dir: root, command });
+
+/** Run watch.lua for this test's session as `owner` (none: no owner argument), collecting its JSON lines. */
+function watcher(owner?: string) {
+  const args = ["rex", "do", "--all", WATCH_LUA, `prefix=${session}`, ...(owner ? [`owner=${owner}`] : [])];
+  const p = Bun.spawn(args, { stdout: "pipe", stderr: "pipe", env: { ...process.env, REX_SESSION: undefined, REX_BLOCK: undefined } });
+  const lines: Record<string, any>[] = [];
+  (async () => {
+    let buffer = "";
+    for await (const chunk of p.stdout) {
+      buffer += new TextDecoder().decode(chunk);
+      const parts = buffer.split("\n");
+      buffer = parts.pop() ?? "";
+      for (const l of parts) {
+        try {
+          lines.push(JSON.parse(l));
+        } catch {}
+      }
+    }
+  })();
+  return { p, lines, names: () => lines.filter((l) => l.name).map((l) => `${l.type}:${l.name}`) };
+}
 
 const rexUp = (await exec("rex", ["api", "call", "server.status"])).code === 0;
 
@@ -79,6 +101,37 @@ describe.skipIf(!rexUp)("against Rex", () => {
       "worker exited at once (exit status 1):\nstarting\nboom",
     );
   }, 30_000);
+
+  test("watch.lua reports only the given owner's workers, and refuses to run without one", async () => {
+    const none = watcher();
+    expect(await none.p.exited).not.toBe(0);
+    expect(await new Response(none.p.stderr).text()).toContain(
+      "no owner given: this Pi's pi-rex-workers extension is outdated, run /reload in it",
+    );
+    expect(none.lines).toEqual([]);
+
+    const a = watcher("A");
+    const b = watcher("B");
+    try {
+      await until(() => a.lines.some((l) => l.type === "ready") && b.lines.some((l) => l.type === "ready"), 20_000);
+      // Snapshot: a1 is A's, b1 is B's; u1 (no owner) is nobody's.
+      expect(a.names()).toContain("status:a1");
+      expect(b.names()).toEqual(["status:b1"]);
+      await spawnAs("A", "wa", ["sh", "-c", "sleep 3; exit 3"]);
+      await spawnAs("B", "wb", ["sh", "-c", "sleep 3; exit 4"]);
+      await until(() => a.names().includes("status:wa") && b.names().includes("status:wb"), 20_000);
+      await lua({ op: "close", session, name: "wa", owner: "A" });
+      await lua({ op: "close", session, name: "wb", owner: "B" });
+      await until(() => a.names().includes("closed:wa") && b.names().includes("closed:wb"), 20_000);
+      await Bun.sleep(500);
+      expect(a.lines.filter((l) => l.name).every((l) => ["a1", "a2", "wa"].includes(l.name))).toBe(true);
+      expect(b.lines.filter((l) => l.name).every((l) => ["b1", "wb"].includes(l.name))).toBe(true);
+      expect(a.lines.find((l) => l.name === "wa" && l.state === "exited")?.msg).toBe("exit status 3");
+    } finally {
+      a.p.kill();
+      b.p.kill();
+    }
+  }, 60_000);
 
   test("watcher: an exit after spawn returned reaches only the owner, with its last output lines", async () => {
     const a = loadPi(dir, "A", exec);
