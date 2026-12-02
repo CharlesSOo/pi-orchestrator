@@ -2,6 +2,10 @@
 
 Pi orchestrators on the Mac that run Pi workers in Rex sessions, on the server by default.
 
+Local is knowledge, server is work. The Mac holds what you know and decide: notes, mail, calendar,
+accounts, and the conversation with the orchestrator. The server is where things get built and
+run. An orchestrator's brief carries knowledge to a server worker, and the result comes back.
+
 You talk to an orchestrator. It splits the request into tasks and starts one Pi worker per task
 in the project's folder, in its own Rex tab. Pi reports each worker's status to Rex (working,
 done, blocked, error), and the orchestrator is told when one changes, so it reads the result and

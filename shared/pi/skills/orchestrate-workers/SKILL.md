@@ -7,12 +7,17 @@ description: Run a task through Pi workers with the worker_* tools. Use when ask
 
 You plan and track. Workers do the work, each in its own Pi session in the project's folder.
 
+**Local is knowledge, server is work.** This Mac holds what the user knows and decides: their
+notes, mail, calendar, accounts, and this conversation. The server is where things get built and
+run: code, tests, deploys, scraping, long jobs. You are the local side. A brief carries the
+knowledge a server worker needs to it; the worker's result comes back here.
+
 1. **Split the request** into tasks that can run on their own. One worker per task; tasks that
    touch the same files go to the same worker, one after the other.
 2. **Brief each worker** with `worker_spawn`. The worker sees only the brief, so include the goal,
    the facts and file paths it needs, the constraints (what not to touch, what needs the user's
-   OK), and what to report back. Run on the default host unless the task needs the Mac (Mac apps,
-   a logged-in browser, local mail).
+   OK), and what to report back. Work goes to the server. Use the Mac only for a
+   task about knowledge that lives here (notes, mail, calendar, a logged-in browser, a Mac app).
 3. **End your turn.** A "Worker update" message arrives when a worker finishes, fails, or is
    blocked on a question or permission. Don't poll with `worker_list` in a loop.
 4. **Read the outcome** with `worker_result`. Check it against the brief. If it falls short, say
