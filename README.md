@@ -1,33 +1,89 @@
 # pi-rex-workers
 
-Orchestrators on the Mac dispatch Pi workers into Rex sessions, on the server by default.
+Pi orchestrators on the Mac that run Pi workers in Rex sessions, on the server by default.
+
+You talk to an orchestrator. It splits the request into tasks and starts one Pi worker per task
+in the project's folder, in its own Rex tab. Pi reports each worker's status to Rex (working,
+done, blocked, error), and the orchestrator is told when one changes, so it reads the result and
+carries on without being asked.
 
 ## Layout
 
-One Rex session, `Main`, with one tab per area. Each tab: orchestrator Pi in a large left pane,
-two half panes on the right (worker mirrors, once the fleet tools exist).
-
-| Tab | Area | Orchestrator folder | Workers on |
-|---|---|---|---|
-| SC - Orchestrator | Smol Capital (personal) | `~/Code/smolcapital/orchestrator` | `allthings`, Mac |
-| CL - Orchestrator | Clients | `~/Code/clients/orchestrator` | `allthings` (`~/Code/clients/<client>`), Mac |
-
-Each orchestrator folder is a Pi project: `AGENTS.md` for its role, and `.pi/` for its own
-packages, extensions, skills and MCP servers, so nothing leaks into global Pi.
-
-`orchestrators/<area>/AGENTS.md` holds the source copy of each folder's `AGENTS.md`.
-
-Scope: personal only (SC and CL). Enrich Layer has its own code tree and decides its own tooling;
-it may reuse this, fork it, or do something else. Nothing here assumes parity with EL.
-
-## Open a tab
-
-```sh
-bin/rex-orchestrator-tab "SC - Orchestrator" ~/Code/smolcapital/orchestrator
+```
+shared/     used by every area
+  pi/extensions/workers.ts          worker_spawn, worker_list, worker_send, worker_result, worker_close
+  pi/skills/orchestrate-workers/    how an orchestrator uses them
+  rex/workers.lua                   the Rex side of each tool (rex do script)
+  rex/watch.lua                     prints worker status changes (rex do --all script)
+  rex/cockpit.lua                   `cockpit` action: opens the orchestrator tabs
+  rex/install.lua                   sets up an area's orchestrator folders
+personal/   SC (Smol Capital) and CL (clients)
+  pi/sc/  pi/cl/                    each orchestrator's AGENTS.md and workers.json
+  rex/tabs.lua                      its tabs: label, folder, how Pi is started
+el/         Enrich Layer
+  pi/orchestrator/                  AGENTS.md and workers.json
+  rex/tabs.lua
 ```
 
-## Planned
+The two areas don't have to match. Each owns its `pi/` and `rex/` folders and can add its own
+skills, extensions, or tabs there.
 
-- Pi extension: `spawn`, `list`, `send`, `result` tools and a watcher that wakes the orchestrator
-  on worker status changes (Rex `terminal.program_status_changed`, reported by Pi via OSC 7501).
-- Worker mirrors in the right-hand panes.
+## How it fits together
+
+| Orchestrator | Folder on the Mac | Workers run on |
+|---|---|---|
+| SC | `~/Code/smolcapital/orchestrator` | `allthings` under `/home/charles/Code`, or the Mac |
+| CL | `~/Code/clients/orchestrator` | same hosts, only the projects listed in its `workers.json` |
+| EL | `orchestrator/` in the EL workspace | `allthings-el`, or the Mac |
+
+- An orchestrator folder is a Pi project. `pi install -l` puts this package in that folder's
+  `.pi/settings.json` only, so no other Pi session loads it. The extension does nothing in a
+  folder without a `workers.json`.
+- A worker is a terminal block labelled with the worker's name, in the Rex session labelled
+  `<area>/<project>` on the host. Rex is the record of which workers exist; nothing else stores it.
+- A worker's ID is `host:project/name`, for example `server:smolcapital/fix-footer-a1b2`. Its Pi
+  session ID is `<area>-<project>-<name>`, which is how `worker_result` finds its session file.
+- The personal orchestrators start with `-t 'read,grep,find,ls,worker_*'`: they can read and
+  delegate, and have no shell or file edits. EL chooses its own in `el/rex/tabs.lua`.
+
+## `workers.json`
+
+```json
+{
+  "area": "cl",
+  "hosts": {
+    "server": { "rex": "allthings", "root": "/home/charles/Code" },
+    "mac": { "root": "/Users/charles/Code" }
+  },
+  "projects": { "hjcloseouts": "hjcloseouts_email" }
+}
+```
+
+- `hosts`: where workers may run. The first is the default. `rex` is a Rex host label
+  (`rex hosts`); leave it out for this machine. `root` holds the project folders.
+- `projects`: project name to folder under `root`. When present, only these projects are
+  allowed. Without it, any folder directly under `root` is a project.
+
+## Install
+
+```sh
+# 1. Load the cockpit action: add this line to ~/.config/rex/init.lua, then reload Rex's config.
+#    dofile(os.getenv("HOME") .. "/Code/pi-rex-workers/shared/rex/cockpit.lua")
+
+# 2. Set up an area's orchestrator folders (links AGENTS.md and workers.json, installs the package).
+rex do shared/rex/install.lua area=personal
+rex do shared/rex/install.lua area=el        # run from an EL session
+
+# 3. Open the tabs in the current Rex session. Tabs that already exist are left alone.
+rex do cockpit
+```
+
+Pi asks once per orchestrator folder to trust its `.pi/settings.json`.
+
+## Limits
+
+- Each call to a remote host opens its own Rex connection (about 4 seconds over ssh), so a tool
+  call on `server` takes that long. The watcher keeps one connection open per host.
+- `worker_result` reads the last 200 KB of the worker's session file.
+- While the Mac sleeps, workers on the server keep running. On wake the watcher reconnects and
+  reports what changed.

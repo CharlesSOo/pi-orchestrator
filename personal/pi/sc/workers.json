@@ -1,0 +1,7 @@
+{
+  "area": "sc",
+  "hosts": {
+    "server": { "rex": "allthings", "root": "/home/charles/Code" },
+    "mac": { "root": "/Users/charles/Code" }
+  }
+}

@@ -1,0 +1,27 @@
+---
+name: orchestrate-workers
+description: Run a task through Pi workers with the worker_* tools. Use when asked to do, fix, build, check, or research anything in a project from an orchestrator session.
+---
+
+# Orchestrate workers
+
+You plan and track. Workers do the work, each in its own Pi session in the project's folder.
+
+1. **Split the request** into tasks that can run on their own. One worker per task; tasks that
+   touch the same files go to the same worker, one after the other.
+2. **Brief each worker** with `worker_spawn`. The worker sees only the brief, so include the goal,
+   the facts and file paths it needs, the constraints (what not to touch, what needs the user's
+   OK), and what to report back. Run on the default host unless the task needs the Mac (Mac apps,
+   a logged-in browser, local mail).
+3. **End your turn.** A "Worker update" message arrives when a worker finishes, fails, or is
+   blocked on a question or permission. Don't poll with `worker_list` in a loop.
+4. **Read the outcome** with `worker_result`. Check it against the brief. If it falls short, say
+   what is missing with `worker_send`; the same worker keeps its context.
+5. **A blocked worker** needs an answer. Answer it with `worker_send` if the brief or the user
+   already settled the question; otherwise ask the user and pass their answer on. A permission or
+   trust prompt can only be answered by the user in the worker's own tab: tell them which worker.
+6. **Close** finished workers with `worker_close` once their result is read, then report to the
+   user: what was done, what was verified, and what is still open.
+
+Worker IDs look like `server:myproject/fix-login-a1b2`. `worker_list` shows every worker in this
+area, including ones started before this session.

@@ -1,0 +1,7 @@
+{
+  "area": "el",
+  "hosts": {
+    "server": { "rex": "allthings-el", "root": "/el/code" },
+    "mac": { "root": "/Users/charles/el/code" }
+  }
+}
