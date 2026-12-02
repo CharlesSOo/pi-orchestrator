@@ -24,7 +24,7 @@ local function refresh()
       rex.call("session.attach", { session_id = s.session_id })
       local l = rex.call("session.list_blocks", { session_id = s.session_id })
       for _, b in ipairs(l and l.blocks or {}) do
-        if b.creator_name == TERM then blocks[b.block_id] = { session = s.label, session_id = s.session_id, name = b.label } end
+        if b.creator_name == TERM and (b.label or ""):sub(1, 1) ~= "." then blocks[b.block_id] = { session = s.label, session_id = s.session_id, name = b.label } end
       end
     end
   end
@@ -44,6 +44,13 @@ rex.on("terminal.program_status_changed", function(ctx, ev)
   emit{ type = "status", session = w.session, name = w.name, state = rec.state, kind = rec.kind, msg = rec.msg }
 end)
 
+-- Pi exited, or never started (bad folder, missing binary): the block stays open with no status.
+rex.on("terminal.child_exited", function(ctx, ev)
+  local w = worker(ctx)
+  if not w then return end
+  emit{ type = "status", session = w.session, name = w.name, state = "exited", msg = ev.error or ("exit " .. tostring(ev.exit_code)) }
+end)
+
 rex.on("block_closed", function(ctx, ev)
   local id = ev.block_id or ctx.block_id
   local w = blocks[id]
@@ -56,6 +63,8 @@ refresh()
 for id, w in pairs(blocks) do
   local r = rex.block.call(TERM, "program_status", { session_id = w.session_id, block_id = id })
   local rec = r and r.records and r.records[1] or {}
-  emit{ type = "status", snapshot = true, session = w.session, name = w.name, state = rec.state or "none", kind = rec.kind, msg = rec.msg }
+  local p = rex.block.call(TERM, "process", { session_id = w.session_id, block_id = id })
+  local state = (p and p.last_exit) and "exited" or rec.state or "none"
+  emit{ type = "status", snapshot = true, session = w.session, name = w.name, state = state, kind = rec.kind, msg = rec.msg }
 end
 emit{ type = "ready" }

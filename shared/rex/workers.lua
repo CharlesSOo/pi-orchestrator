@@ -3,7 +3,7 @@
 -- A worker is a terminal block labelled NAME in the session labelled AREA/PROJECT, running Pi.
 --
 -- ops: list   { prefix }
---      spawn  { session, name, command }
+--      spawn  { session, name, dir, command }
 --      send   { session, name, text }
 --      result { session, name, pi_session, bytes? }
 --      close  { session, name }
@@ -55,15 +55,44 @@ local function status(sid, block_id)
   return best or {}
 end
 
+-- Run argv in a detached, unshelled block of session sid and wait for it to exit.
+-- Returns the exit record (nil on timeout) and the block's screen text.
+-- Its label starts with "." so the watcher ignores it.
+local function probe(sid, argv, label)
+  rex.call("session.attach", { session_id = sid })
+  local b = call("session.new_block", {
+    session_id = sid, flavor = TERM .. ".shell", label = label,
+    options = { command = argv, shell = "none", exit = { on_completion = false } },
+  })
+  local exit
+  for _ = 1, 100 do
+    local p = rex.block.call(TERM, "process", { session_id = sid, block_id = b.block_id })
+    exit = p and p.last_exit
+    if exit then break end
+    rex.sleep(0.1)
+  end
+  local out = rex.block.call(TERM, "format", { session_id = sid, block_id = b.block_id, format = "text", trim = true })
+  rex.call("block.close", { session_id = sid, block_id = b.block_id })
+  return exit, out and out.content or ""
+end
+
+-- The block's process has ended (Pi exited or never started).
+local function exited(sid, block_id)
+  local p = rex.block.call(TERM, "process", { session_id = sid, block_id = block_id })
+  return p and p.last_exit
+end
+
 if a.op == "list" then
   local out = {}
   for _, s in ipairs(sessions(a.prefix)) do
     for _, b in ipairs(blocks_of(s.session_id)) do
-      if b.creator_name == TERM then
+      if b.creator_name == TERM and (b.label or ""):sub(1, 1) ~= "." then
         local rec = status(s.session_id, b.block_id)
+        local state = rec.state or "none"
+        if exited(s.session_id, b.block_id) then state = "exited" end
         out[#out + 1] = {
           session = s.label, name = b.label,
-          state = rec.state or "none", kind = rec.kind, msg = rec.msg, updated_at = rec.updated_at,
+          state = state, kind = rec.kind, msg = rec.msg, updated_at = rec.updated_at,
         }
       end
     end
@@ -78,28 +107,35 @@ if a.op == "spawn" then
       if b.label == a.name then error("worker " .. a.name .. " already exists in " .. a.session, 0) end
     end
   end
-  local layout = { block = { flavor = TERM .. ".shell", label = a.name, options = { command = a.command } } }
-  local block_id
-  if sid then
-    local r = call("session.new_window", { session_id = sid, window_label = a.name, layout = layout, focus = false })
-    block_id = r.block_ids[1]
-  else
-    local r = call("session.create", { label = a.session, initial_windows = { { window_label = a.name, layout = layout } } })
-    sid, block_id = r.session_id, r.initial_windows[1].block_ids[1]
+  -- Check the project folder before starting anything: a worker whose `cd` fails sits in a dead
+  -- shell that never reports a status. The check needs a session to run in.
+  local created = false
+  if not sid then
+    sid = call("session.create", { label = a.session }).session_id
+    created = true
   end
-  -- A missing project folder makes the command fail at once. Rex keeps a failed terminal open,
-  -- so report the failure and close it.
+  -- Judge by output, not exit code: on macOS the block runs under login(1), which exits 0.
+  local _, out = probe(sid, { "sh", "-c", '[ -d "$1" ] && echo @@DIR_OK', "sh", a.dir }, ".check")
+  if not out:find("@@DIR_OK", 1, true) then
+    if created then rex.call("session.destroy", { session_id = sid }) end
+    error("project folder " .. a.dir .. " does not exist on this host", 0)
+  end
+  local layout = { block = { flavor = TERM .. ".shell", label = a.name, options = { command = a.command } } }
+  local r = call("session.new_window", { session_id = sid, window_label = a.name, layout = layout, focus = false })
+  local block_id = r.block_ids[1]
+  -- Pi failing at start leaves its block open; report it instead of a silent dead worker.
   rex.sleep(2.5)
-  local p = rex.block.call(TERM, "process", { session_id = sid, block_id = block_id })
-  if p and p.last_exit then
+  local p = exited(sid, block_id)
+  if p then
     rex.call("block.close", { session_id = sid, block_id = block_id })
-    error("worker exited at once (" .. tostring(p.last_exit.error or p.last_exit.exit_code) .. "); does the project folder exist on this host?", 0)
+    error("worker exited at once (" .. tostring(p.error or p.exit_code) .. ")", 0)
   end
   return { session_id = sid, block_id = block_id }
 end
 
 if a.op == "send" then
   local sid, block_id = find(a.session, a.name)
+  if exited(sid, block_id) then error("worker " .. a.name .. " is not running (its Pi has exited)", 0) end
   -- Bracketed paste keeps a multi-line message as one message; Enter then submits it.
   local function write(data)
     local r, err = rex.block.call(TERM, "write", { session_id = sid, block_id = block_id, data = data })
@@ -118,27 +154,13 @@ if a.op == "result" then
   local sid, worker_block = find(a.session, a.name)
   local script = 'f=$(ls -t -- "$HOME"/.pi/agent/sessions/*/*_"$1".jsonl 2>/dev/null | head -1); '
     .. '[ -n "$f" ] || exit 3; echo @@BEGIN; tail -c "$2" -- "$f" | base64; echo @@END'
-  local b = call("session.new_block", {
-    session_id = sid, flavor = TERM .. ".shell", label = "read",
-    options = {
-      command = { "sh", "-c", script, "sh", a.pi_session, tostring(a.bytes or 200000) },
-      shell = "none", exit = { on_completion = false },
-    },
-  })
-  local exit
-  for _ = 1, 100 do
-    local p = rex.block.call(TERM, "process", { session_id = sid, block_id = b.block_id })
-    exit = p and p.last_exit
-    if exit then break end
-    rex.sleep(0.1)
-  end
-  local out = rex.block.call(TERM, "format", { session_id = sid, block_id = b.block_id, format = "text", trim = true })
-  rex.call("block.close", { session_id = sid, block_id = b.block_id })
+  local exit, out = probe(sid, { "sh", "-c", script, "sh", a.pi_session, tostring(a.bytes or 200000) }, ".read")
   if not exit then error("reading the session file timed out", 0) end
-  if exit.exit_code ~= 0 then error("no Pi session file for " .. a.pi_session, 0) end
+  local base64 = out:match("@@BEGIN%s(.-)@@END")
+  if not base64 then error("no Pi session file for " .. a.pi_session, 0) end
   local rec = status(sid, worker_block)
-  local base64 = (out and out.content or ""):match("@@BEGIN%s(.-)@@END") or ""
-  return { base64 = base64, state = rec.state or "none", kind = rec.kind, msg = rec.msg }
+  local state = exited(sid, worker_block) and "exited" or rec.state or "none"
+  return { base64 = base64, state = state, kind = rec.kind, msg = rec.msg }
 end
 
 if a.op == "close" then

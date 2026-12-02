@@ -36,7 +36,7 @@ interface Status {
 const REX_DIR = fileURLToPath(new URL("../../rex/", import.meta.url));
 const CONFIG_PATH = join(process.cwd(), "workers.json");
 /** States the orchestrator is told about. */
-const NOTIFY = new Set(["done", "blocked", "error"]);
+const NOTIFY = new Set(["done", "blocked", "error", "exited"]);
 const WATCH_RESTART_MS = 15_000;
 const NOTIFY_DEBOUNCE_MS = 1_500;
 
@@ -115,12 +115,13 @@ export default function (pi: ExtensionAPI) {
       const folder = folderOf(params.project);
       const base = slug(params.name ?? params.task.split(/\s+/).slice(0, 4).join(" ")).slice(0, 32) || "worker";
       const name = `${base}-${randomBytes(2).toString("hex")}`;
+      const dir = `${host.root}/${folder}`;
       const command = [
-        "sh", "-c", 'cd -- "$1" || exit 1; shift; exec pi "$@"', "sh", `${host.root}/${folder}`,
+        "sh", "-c", 'cd -- "$1" || exit 1; shift; exec pi "$@"', "sh", dir,
         "--name", `${params.project}/${name}`, "--session-id", piSession(params.project, name), params.task,
       ];
-      await rexDo(host, { op: "spawn", session: prefix + params.project, name, command }, signal);
-      return text(`Started ${workerId(hostKey, prefix + params.project, name)} in ${host.root}/${folder}.`);
+      await rexDo(host, { op: "spawn", session: prefix + params.project, name, dir, command }, signal);
+      return text(`Started ${workerId(hostKey, prefix + params.project, name)} in ${dir}.`);
     },
   });
 
