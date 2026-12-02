@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Open an orchestrator tab in a Rex session: Pi in a large left pane, two half panes on the right.
+# Usage: rex-orchestrator-tab LABEL DIR [SESSION]   (SESSION defaults to Main)
+set -euo pipefail
+label=${1:?label} dir=${2:?dir} session=${3:-Main}
+mkdir -p "$dir"
+out=$(rex window new -s "$session" "$label" -c "$dir" --focus=false --json -- sh -c 'pi --continue; exec fish -l')
+left=$(jq -r '.block_ids[0]' <<<"$out")
+right=$(rex split -s "$session" -b "$left" --split=right --ratio 40 --focus=false -c "$dir" --json | jq -r '.block_ids[0]')
+rex split -s "$session" -b "$right" --split=below --ratio 50 --focus=false -c "$dir" --json >/dev/null
+jq -r .window_id <<<"$out"
