@@ -1,5 +1,6 @@
 {
   "area": "el",
+  "model": "claude-bridge/claude-opus-5-5",
   "hosts": {
     "server": {
       "rex": "allthings-el",

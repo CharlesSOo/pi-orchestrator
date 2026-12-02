@@ -51,6 +51,7 @@ skills, extensions, or tabs there.
 ```json
 {
   "area": "cl",
+  "model": "claude-bridge/claude-opus-5-5",
   "hosts": {
     "server": { "rex": "allthings", "root": "/home/charles/Code" },
     "mac": { "root": "/Users/charles/Code" }
@@ -59,6 +60,7 @@ skills, extensions, or tabs there.
 }
 ```
 
+- `model`: the model every worker runs on, as `provider/id`. Coding runs on Opus. Required.
 - `hosts`: where workers may run. The first is the default. `rex` is a Rex host label
   (`rex hosts`); leave it out for this machine. `root` holds the project folders.
 - `projects`: project name to folder under `root`. When present, only these projects are

@@ -19,6 +19,8 @@ interface Host {
 interface Config {
   /** Short area name; Rex sessions are labelled `<area>/<project>`. */
   area: string;
+  /** The worker Pi's model, in `provider/id` form. */
+  model: string;
   /** Where workers may run. The first entry is the default. */
   hosts: Record<string, Host>;
   /** Project name to folder under `root`. When present, only these projects are allowed. */
@@ -49,6 +51,7 @@ const slug = (s: string) =>
 export default function (pi: ExtensionAPI) {
   if (!existsSync(CONFIG_PATH)) return;
   const config = JSON.parse(readFileSync(CONFIG_PATH, "utf8")) as Config;
+  if (!config.model) throw new Error(`workers.json is missing "model" (the workers' model, as provider/id)`);
   const hostNames = Object.keys(config.hosts);
   const prefix = `${config.area}/`;
 
@@ -118,7 +121,8 @@ export default function (pi: ExtensionAPI) {
       const dir = `${host.root}/${folder}`;
       const command = [
         "sh", "-c", 'cd -- "$1" || exit 1; shift; exec pi "$@"', "sh", dir,
-        "--name", `${params.project}/${name}`, "--session-id", piSession(params.project, name), params.task,
+        "--model", config.model, "--name", `${params.project}/${name}`, "--session-id", piSession(params.project, name),
+        params.task,
       ];
       await rexDo(host, { op: "spawn", session: prefix + params.project, name, dir, command }, signal);
       return text(`Started ${workerId(hostKey, prefix + params.project, name)} in ${dir}.`);
