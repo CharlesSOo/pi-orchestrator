@@ -135,7 +135,8 @@ export default function (pi: ExtensionAPI) {
         Object.entries(config.hosts).map(async ([hostKey, host]) => {
           try {
             const { workers } = await rexDo<{ workers: Status[] }>(host, { op: "list", prefix }, signal);
-            return workers.map((w) => `${workerId(hostKey, w.session, w.name)}  ${describe(w)}`);
+            // Rex's JSON encodes an empty Lua table as {}, not [].
+            return (Array.isArray(workers) ? workers : []).map((w) => `${workerId(hostKey, w.session, w.name)}  ${describe(w)}`);
           } catch (e) {
             return [`${hostKey}: unreachable (${(e as Error).message})`];
           }
