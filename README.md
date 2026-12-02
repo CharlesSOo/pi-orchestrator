@@ -9,7 +9,6 @@ two half panes on the right (worker mirrors, once the fleet tools exist).
 
 | Tab | Area | Orchestrator folder | Workers on |
 |---|---|---|---|
-| EL - Orchestrator | Enrich Layer | `orchestrator/` in the EL workspace | `allthings-el`, Mac (EL workspace) |
 | SC - Orchestrator | Smol Capital (personal) | `~/Code/smolcapital/orchestrator` | `allthings`, Mac |
 | CL - Orchestrator | Clients | `~/Code/clients/orchestrator` | `allthings` (`~/Code/clients/<client>`), Mac |
 
@@ -17,7 +16,9 @@ Each orchestrator folder is a Pi project: `AGENTS.md` for its role, and `.pi/` f
 packages, extensions, skills and MCP servers, so nothing leaks into global Pi.
 
 `orchestrators/<area>/AGENTS.md` holds the source copy of each folder's `AGENTS.md`.
-The EL one lives only in the EL workspace.
+
+Scope: personal only (SC and CL). Enrich Layer has its own code tree and decides its own tooling;
+it may reuse this, fork it, or do something else. Nothing here assumes parity with EL.
 
 ## Open a tab
 
