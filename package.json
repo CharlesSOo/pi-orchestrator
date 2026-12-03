@@ -5,8 +5,7 @@
   "type": "module",
   "description": "Pi orchestrators that run Pi workers in Rex sessions",
   "pi": {
-    "extensions": ["./shared/pi/extensions/workers.ts"],
-    "skills": ["./shared/pi/skills"]
+    "extensions": ["./shared/pi/extensions/workers.ts"]
   },
   "scripts": {
     "test": "bun test",

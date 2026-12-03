@@ -1,30 +1,20 @@
 -- Worker operations against one Rex server, each in a single connection.
---   rex [-S HOST] do workers.lua --args '{"protocol":2,"op":"list","prefix":"sc/","owner":"<pi-session-id>"}'
+--   rex [-S HOST] do workers.lua --args '{"op":"list","prefix":"sc/","owner":"<pi-session-id>"}'
 -- A worker is a terminal block labelled NAME@OWNER in the session labelled AREA/PROJECT, running
--- Pi. OWNER is the ID of the Pi session that owns it (spawned or adopted it): Rex blocks carry no
--- other data, so the label is where ownership is recorded. Every op acts only on the caller's
--- (OWNER's) workers, except list with all, which also reports other owners' workers, and adopt.
+-- Pi. OWNER is the ID of the Pi session that spawned it: Rex blocks carry no other data, so the
+-- label is where ownership is recorded. Every op acts only on the caller's (OWNER's) workers.
 --
--- ops: list   { prefix, owner, all? }
+-- ops: list   { prefix, owner }
 --      spawn  { session, name, owner, dir, command }
 --      send   { session, name, owner, text }
 --      result { session, name, owner, pi_session, bytes? }
 --      close  { session, name, owner }
---      adopt  { session, name, owner }  relabel another owner's worker as OWNER's
--- Every op also carries protocol, which must equal PROTOCOL.
 local TERM = "com.superlogical.terminal"
 local TAIL_LINES = 20
--- Keep in sync with PROTOCOL_VERSION in shared/pi/extensions/protocol.ts, and with watch.lua.
-local PROTOCOL = 2
 local a = rex.args
--- A Pi running older extension code than this script on disk. Keep in sync with watch.lua.
-if a.protocol ~= PROTOCOL then
-  error(("pi-rex-workers protocol mismatch: this Pi's extension sent version %s, workers.lua expects version %d. "
-    .. "The Pi is running outdated extension code: run /reload in that Pi."):format(tostring(a.protocol or "none"), PROTOCOL), 0)
-end
 if type(a.owner) ~= "string" or a.owner == "" then error("owner is required", 0) end
 
--- A worker block's label. Keep in sync with workerLabel in protocol.ts.
+-- A worker block's label.
 local function label(name, owner) return name .. "@" .. owner end
 
 -- A worker block's name and owner, from its label. Other blocks (probes, plain shells) give nil.
@@ -60,19 +50,17 @@ local function blocks_of(sid)
   return call("session.list_blocks", { session_id = sid }).blocks or {}
 end
 
--- The caller's worker NAME in session SESSION, and its owner. A worker of another Pi session is
--- refused here, where its owner is read, so a worker ID alone never grants access; adopt passes
--- any_owner to reach it.
-local function find(session, name, any_owner)
+-- The caller's worker NAME in session SESSION. A worker of another Pi session is refused here,
+-- where its owner is read, so a worker ID alone never grants access.
+local function find(session, name)
   local sid = session_id(session)
   if not sid then error("no session " .. session, 0) end
   for _, b in ipairs(blocks_of(sid)) do
     local n, owner = parse(b)
     if n == name then
-      if owner ~= a.owner and not any_owner then error("worker " .. name .. " belongs to another Pi session", 0) end
-      return sid, b.block_id, owner
+      if owner ~= a.owner then error("worker " .. name .. " belongs to another Pi session", 0) end
+      return sid, b.block_id
     end
-    if b.label == name then error("worker " .. name .. " has no owning Pi session", 0) end
   end
   error("no worker " .. name .. " in " .. session, 0)
 end
@@ -130,13 +118,12 @@ if a.op == "list" then
   for _, s in ipairs(sessions(a.prefix)) do
     for _, b in ipairs(blocks_of(s.session_id)) do
       local name, owner = parse(b)
-      if owner and (owner == a.owner or a.all) then
+      if owner == a.owner then
         local rec = status(s.session_id, b.block_id)
         local state = rec.state or "none"
         if exited(s.session_id, b.block_id) then state = "exited" end
         out[#out + 1] = {
-          session = s.label, name = name, owner = owner,
-          state = state, kind = rec.kind, msg = rec.msg, updated_at = rec.updated_at,
+          session = s.label, name = name, state = state, kind = rec.kind, msg = rec.msg,
         }
       end
     end
@@ -220,16 +207,6 @@ if a.op == "close" then
   -- Closing a session's last worker leaves an empty session behind; remove it.
   if #blocks_of(sid) == 0 then rex.call("session.destroy", { session_id = sid }) end
   return { closed = true }
-end
-
--- Make the caller the owner of a worker another Pi session owns (one started before /new, /resume or
--- a fork). The watchers see the relabel and move the worker to its new owner.
-if a.op == "adopt" then
-  local sid, block_id, owner = find(a.session, a.name, true)
-  if owner ~= a.owner then
-    call("session.set_block_label", { session_id = sid, block_id = block_id, label = label(a.name, a.owner) })
-  end
-  return { previous_owner = owner }
 end
 
 error("unknown op: " .. tostring(a.op), 0)

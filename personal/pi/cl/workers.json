@@ -1,10 +1,8 @@
 {
   "area": "cl",
   "model": "claude-bridge/claude-opus-5-5",
-  "hosts": {
-    "server": { "rex": "allthings", "root": "/home/charles/Code" },
-    "mac": { "root": "/Users/charles/Code" }
-  },
+  "rex": "allthings",
+  "root": "/home/charles/Code",
   "projects": {
     "hjcloseouts": "hjcloseouts_email"
   }

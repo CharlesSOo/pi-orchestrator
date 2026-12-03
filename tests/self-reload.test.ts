@@ -11,9 +11,9 @@ const RELOAD = `/${RELOAD_COMMAND}`;
 
 function setup() {
   const root = mkdtempSync(join(tmpdir(), "pi-rex-workers-reload-"));
-  const dirs = ["extensions", "rex", "skills"].map((d) => join(root, d));
+  const dirs = ["extensions", "rex"].map((d) => join(root, d));
   for (const d of dirs) mkdirSync(d);
-  mkdirSync(join(dirs[2], "orchestrate-workers"));
+  mkdirSync(join(dirs[1], "nested"));
   const pi = fakePi("A");
   selfReload(pi.api, dirs, DEBOUNCE);
   pi.start();
@@ -26,7 +26,7 @@ async function pull(dirs: string[]) {
   await Bun.sleep(100);
   writeFileSync(join(dirs[1], "watch.lua"), String(Math.random()));
   await Bun.sleep(100);
-  writeFileSync(join(dirs[2], "orchestrate-workers", "SKILL.md"), String(Math.random()));
+  writeFileSync(join(dirs[1], "nested", "x.lua"), String(Math.random()));
 }
 
 test("idle: a change reloads exactly once, after the debounce", async () => {

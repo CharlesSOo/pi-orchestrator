@@ -12,7 +12,7 @@ export type Exec = (cmd: string, args: string[]) => Promise<{ code: number; stdo
 export function orchestratorDir(projects: string[] = []) {
   const dir = mkdtempSync(join(tmpdir(), "pi-rex-workers-"));
   for (const p of projects) mkdirSync(join(dir, "root", p), { recursive: true });
-  const config = { area: "test", model: "none/none", hosts: { local: { root: join(dir, "root") } } };
+  const config = { area: "test", model: "none/none", root: join(dir, "root") };
   writeFileSync(join(dir, "workers.json"), JSON.stringify(config));
   return dir;
 }

@@ -1,0 +1,9 @@
+{
+  "name": "pi-rex-workers-el",
+  "private": true,
+  "description": "Skills and extensions for the EL orchestrator",
+  "pi": {
+    "skills": ["./pi/skills"],
+    "extensions": ["./pi/extensions"]
+  }
+}

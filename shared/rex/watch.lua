@@ -1,19 +1,10 @@
 -- Print one JSON line whenever one of OWNER's workers changes status, until stopped.
---   rex [-S HOST] do --all watch.lua prefix=sc/ owner=<pi-session-id> protocol=2
+--   rex [-S HOST] do --all watch.lua prefix=sc/ owner=<pi-session-id>
 -- Starts with a snapshot of OWNER's workers, so a reader can diff after reconnecting, then prints
--- {"type":"ready"}. Only OWNER's workers (blocks labelled NAME@OWNER) are ever reported. When a
--- worker is relabelled (worker_adopt), its new owner's watcher reports it as a snapshot and its old
--- owner's watcher prints "disowned". Blocks without an owner are not workers.
+-- {"type":"ready"}. Only OWNER's workers (blocks labelled NAME@OWNER) are ever reported.
 local TERM = "com.superlogical.terminal"
 local TAIL_LINES = 20
--- Keep in sync with PROTOCOL_VERSION in shared/pi/extensions/protocol.ts, and with workers.lua.
-local PROTOCOL = 2
 local prefix = rex.args.prefix or error("prefix is required", 0)
--- A Pi running older extension code than this script on disk. Keep in sync with workers.lua.
-if rex.args.protocol ~= PROTOCOL then
-  error(("pi-rex-workers protocol mismatch: this Pi's extension sent version %s, watch.lua expects version %d. "
-    .. "The Pi is running outdated extension code: run /reload in that Pi."):format(tostring(rex.args.protocol or "none"), PROTOCOL), 0)
-end
 local me = rex.args.owner
 if type(me) ~= "string" or me == "" then error("owner is required", 0) end
 
@@ -54,8 +45,7 @@ local function snapshot(id, w)
   emit{ type = "status", snapshot = true, session = w.session, name = w.name, state = state, kind = rec.kind, msg = rec.msg }
 end
 
--- Re-read every worker block. A known block whose owner changed (worker_adopt relabels it) moves:
--- reported as a snapshot if it became OWNER's, as disowned if it was OWNER's.
+-- Re-read every worker block in this area's sessions.
 local function refresh()
   local r = rex.call("session.list")
   for _, s in ipairs(r and r.sessions or {}) do
@@ -66,13 +56,7 @@ local function refresh()
       for _, b in ipairs(l and l.blocks or {}) do
         local name, owner = parse(b)
         if owner then
-          local before = blocks[b.block_id]
-          local w = { session = s.label, session_id = s.session_id, name = name, owner = owner }
-          blocks[b.block_id] = w
-          if before and before.owner ~= owner then
-            if owner == me then snapshot(b.block_id, w) end
-            if before.owner == me then emit{ type = "disowned", session = w.session, name = w.name } end
-          end
+          blocks[b.block_id] = { session = s.label, session_id = s.session_id, name = name, owner = owner }
         end
       end
     end
@@ -106,13 +90,6 @@ rex.on("terminal.child_exited", function(ctx, ev)
     type = "status", session = w.session, name = w.name, state = "exited",
     msg = ev.error or ("exit " .. tostring(ev.exit_code)), output = tail(w.session_id, ctx.block_id),
   }
-end)
-
--- A relabel has no event of its own; the session's view changes.
-rex.on("session_view_changed", function(ctx)
-  local label = labels[ctx.session_id]
-  if label ~= nil and not ours(label) then return end
-  refresh()
 end)
 
 rex.on("block_closed", function(ctx, ev)
