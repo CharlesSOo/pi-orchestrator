@@ -1,6 +1,6 @@
 ---
 name: orchestrate-workers
-description: Run a task through Pi workers with the worker_* tools. Use when asked to do, fix, build, check, or research anything in a project from an orchestrator session.
+description: Run work through Pi workers with the worker_* tools. Use when asked to build, fix, change, test or deploy something in a project from an orchestrator session. Not for looking things up or answering questions; use this session's research skills and tools for those.
 ---
 
 # Orchestrate workers
@@ -12,7 +12,16 @@ notes, mail, calendar, accounts, and this conversation. The server is where thin
 run: code, tests, deploys, scraping, long jobs. You are the local side. A brief carries the
 knowledge a server worker needs to it; the worker's result comes back here.
 
-1. **Split the request** into tasks that can run on their own. One worker per task; tasks that
+**Decide first: is this knowledge or work?**
+
+- **Knowledge** is a question to answer or a thing to find: a policy, a number, who owns something,
+  what a document says, what happened in a thread. Answer it yourself, in this session, with the
+  research skills and tools loaded here. If the user names a skill or tool, use that one. Spawn a
+  worker for knowledge only when this session has no tool that can reach it.
+- **Work** changes something or runs something: code, builds, tests, deploys, long jobs. Work goes
+  to workers, as below.
+
+1. **Split the work** into tasks that can run on their own. One worker per task; tasks that
    touch the same files go to the same worker, one after the other.
 2. **Brief each worker** with `worker_spawn`. The worker sees only the brief, so include the goal,
    the facts and file paths it needs, the constraints (what not to touch, what needs the user's

@@ -119,7 +119,8 @@ export default function (pi: ExtensionAPI) {
       `(default ${hostNames[0]}). The worker starts with no context from this conversation.`,
     promptSnippet: "Start a Pi worker on a task in a project folder",
     promptGuidelines: [
-      "Do the work through workers: use worker_spawn for anything that reads or changes a project, instead of doing it in this session.",
+      "Use worker_spawn for work in a project: changing code, running builds, tests or deploys, long jobs. Do that through workers instead of in this session.",
+      "Do not use worker_spawn to look something up or answer a question when a skill or tool in this session can do it (research skills, MCP servers, notes, mail). When the user names a skill or tool, use that one.",
       "Write the worker_spawn task as a full brief: goal, relevant files or facts, constraints, and what to report back. The worker knows nothing else.",
       "After worker_spawn, end your turn. A message arrives when the worker finishes, fails, or needs input; then read it with worker_result.",
     ],
