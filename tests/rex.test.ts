@@ -2,8 +2,9 @@
 // that fails, not Pi. Everything lives in one session labelled test/it-<random>, removed at the end.
 // Skipped when no Rex server answers.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
+import { PROTOCOL_VERSION, shortOwner } from "../shared/pi/extensions/protocol.ts";
 import { type Exec, loadPi, orchestratorDir, until } from "./helpers.ts";
 
 const WORKERS_LUA = join(import.meta.dir, "../shared/rex/workers.lua");
@@ -21,18 +22,24 @@ const exec: Exec = async (cmd, args) => {
   return { code, stdout, stderr };
 };
 
-/** Run a workers.lua op directly; resolves to stdout or rejects with Rex's error. */
-async function lua(args: Record<string, unknown>) {
+/** Run a workers.lua op directly, as sent; resolves to stdout or rejects with Rex's error. */
+async function rawLua(args: Record<string, unknown>) {
   const r = await exec("rex", ["--timeout", "30s", "do", WORKERS_LUA, "--args", JSON.stringify(args)]);
   if (r.code !== 0) throw new Error(r.stderr.trim());
   return r.stdout;
 }
+/** Run a workers.lua op with the current protocol version, as the extension does. */
+const lua = (args: Record<string, unknown>) => rawLua({ protocol: PROTOCOL_VERSION, ...args });
 const spawnAs = (owner: string, name: string, command: string[]) =>
   lua({ op: "spawn", session, name, owner, dir: root, command });
 
-/** Run watch.lua for this test's session as `owner` (none: no owner argument), collecting its JSON lines. */
-function watcher(owner?: string) {
-  const args = ["rex", "do", "--all", WATCH_LUA, `prefix=${session}`, ...(owner ? [`owner=${owner}`] : [])];
+/** Run watch.lua for this test's session as `owner`, collecting its JSON lines. Null leaves an argument out. */
+function watcher(owner: string | null, protocol: number | null = PROTOCOL_VERSION) {
+  const args = [
+    "rex", "do", "--all", WATCH_LUA, `prefix=${session}`,
+    ...(owner ? [`owner=${owner}`] : []),
+    ...(protocol !== null ? [`protocol=${protocol}`] : []),
+  ];
   const p = Bun.spawn(args, { stdout: "pipe", stderr: "pipe", env: { ...process.env, REX_SESSION: undefined, REX_BLOCK: undefined } });
   const lines: Record<string, any>[] = [];
   (async () => {
@@ -49,6 +56,19 @@ function watcher(owner?: string) {
     }
   })();
   return { p, lines, names: () => lines.filter((l) => l.name).map((l) => `${l.type}:${l.name}`) };
+}
+
+/** The error both scripts give a Pi whose extension sent `sent` (or no) protocol version. */
+const mismatch = (sent: string, script: string) =>
+  `pi-rex-workers protocol mismatch: this Pi's extension sent version ${sent}, ${script} expects version ${PROTOCOL_VERSION}. ` +
+  "The Pi is running outdated extension code: run /reload in that Pi.";
+
+async function untilAsync(check: () => Promise<boolean>, ms: number) {
+  const end = Date.now() + ms;
+  while (!(await check())) {
+    if (Date.now() > end) throw new Error("timed out waiting");
+    await Bun.sleep(200);
+  }
 }
 
 const rexUp = (await exec("rex", ["api", "call", "server.status"])).code === 0;
@@ -102,14 +122,23 @@ describe.skipIf(!rexUp)("against Rex", () => {
     );
   }, 30_000);
 
-  test("watch.lua reports only the given owner's workers, and refuses to run without one", async () => {
-    const none = watcher();
-    expect(await none.p.exited).not.toBe(0);
-    expect(await new Response(none.p.stderr).text()).toContain(
-      "no owner given: this Pi's pi-rex-workers extension is outdated, run /reload in it",
-    );
-    expect(none.lines).toEqual([]);
+  test("workers.lua and watch.lua refuse a missing or different protocol version, and a missing owner", async () => {
+    // A Pi from before protocol versions sends an owner and no version.
+    await expect(rawLua({ op: "list", prefix: session, owner: "A" })).rejects.toThrow(mismatch("none", "workers.lua"));
+    await expect(rawLua({ protocol: 1, op: "list", prefix: session, owner: "A" })).rejects.toThrow(mismatch("1", "workers.lua"));
+    await expect(lua({ op: "list", prefix: session })).rejects.toThrow("Error: owner is required");
+    for (const [w, error] of [
+      [watcher("A", null), mismatch("none", "watch.lua")],
+      [watcher("A", 3), mismatch("3", "watch.lua")],
+      [watcher(null), "Error: owner is required"],
+    ] as const) {
+      expect(await w.p.exited).not.toBe(0);
+      expect(await new Response(w.p.stderr).text()).toContain(error);
+      expect(w.lines).toEqual([]);
+    }
+  }, 30_000);
 
+  test("watch.lua reports only the given owner's workers", async () => {
     const a = watcher("A");
     const b = watcher("B");
     try {
@@ -150,6 +179,70 @@ describe.skipIf(!rexUp)("against Rex", () => {
     } finally {
       a.stop();
       b.stop();
+    }
+  }, 60_000);
+
+  test("an orphaned worker: listed with all, refused, adopted, then this session's in every tool and the watcher", async () => {
+    const old = randomUUID(); // the session the worker was started in, before /new
+    const me = randomUUID();
+    await spawnAs(old, "orphan", ["sleep", "300"]);
+    const c = loadPi(dir, me, exec);
+    const oldWatch = watcher(old);
+    const myWatch = watcher(me);
+    c.start();
+    try {
+      await until(() => oldWatch.lines.some((l) => l.type === "ready") && myWatch.lines.some((l) => l.type === "ready"), 20_000);
+      await untilAsync(async () => (await c.call("worker_doctor")).includes("watcher: connected"), 20_000);
+      expect(await c.call("worker_list")).not.toContain("orphan");
+      expect((await c.call("worker_list", { all: true })).split("\n")).toContain(
+        `${id("orphan")}  none  [not this session's: owner ${shortOwner(old)}]`,
+      );
+      await expect(c.call("worker_send", { worker: id("orphan"), message: "hi" })).rejects.toThrow(
+        "worker orphan belongs to another Pi session",
+      );
+
+      expect(await c.call("worker_adopt", { worker: id("orphan") })).toBe(
+        `Adopted ${id("orphan")} from session ${shortOwner(old)}; it is now this session's worker.`,
+      );
+      expect(await c.call("worker_adopt", { worker: id("orphan") })).toBe(`${id("orphan")} is already this session's worker.`);
+      expect(await c.call("worker_list")).toBe(`${id("orphan")}  none`);
+      // The watchers see the relabel: the new owner's reports it, the old owner's lets it go.
+      await until(() => myWatch.names().includes("status:orphan") && oldWatch.names().includes("disowned:orphan"), 20_000);
+      await until(() => c.status() === "workers: 1 none", 20_000);
+      await expect(lua({ op: "close", session, name: "orphan", owner: old })).rejects.toThrow(
+        "worker orphan belongs to another Pi session",
+      );
+      expect(await c.call("worker_close", { worker: id("orphan") })).toBe(`Closed ${id("orphan")}.`);
+      await until(() => c.status() === undefined, 20_000);
+      expect(c.messages).toEqual([]);
+    } finally {
+      c.stop();
+      oldWatch.p.kill();
+      myWatch.p.kill();
+    }
+  }, 90_000);
+
+  test("worker_adopt refuses a block without an owner", async () => {
+    await expect(loadPi(dir, "C", exec).call("worker_adopt", { worker: id("u1") })).rejects.toThrow(
+      "worker u1 has no owning Pi session",
+    );
+  }, 30_000);
+
+  test("worker_doctor against this machine's Rex", async () => {
+    const a = loadPi(dir, "A", exec);
+    a.start();
+    try {
+      let report = "";
+      await untilAsync(async () => (report = await a.call("worker_doctor")).includes("watcher: connected"), 20_000);
+      expect(report).toMatch(
+        new RegExp(
+          "^local \\(this machine\\)\n  rex: reachable\n  watcher: connected for \\d+ s, last line \\d+ s ago\n" +
+            `  protocol: ${PROTOCOL_VERSION} \\(extension and Rex scripts agree\\)\n` +
+            "  workers: [1-9]\\d* this session's, [1-9]\\d* of other sessions in test/$",
+        ),
+      );
+    } finally {
+      a.stop();
     }
   }, 60_000);
 });
