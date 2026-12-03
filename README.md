@@ -28,9 +28,11 @@ shared/     used by every area
   rex/install.lua                   sets up an area's orchestrator folders
 personal/   SC (Smol Capital) and CL (clients)
   pi/sc/  pi/cl/                    each orchestrator's AGENTS.md and workers.json
+  pi/skills/  pi/extensions/        skills and extensions for SC and CL, when they exist
   rex/tabs.lua                      its tabs: label, folder, the flags Pi starts with
 el/         Enrich Layer
   pi/orchestrator/                  AGENTS.md and workers.json
+  pi/skills/  pi/extensions/        skills and extensions for EL only, when they exist
   rex/tabs.lua
 tests/      bun test; rex.test.ts runs against the local Rex server (sessions test/it-*),
             report.test.ts covers the pure logic
@@ -39,7 +41,10 @@ tests/      bun test; rex.test.ts runs against the local Rex server (sessions te
 `bun install`, then `bun test` and `bun run typecheck`.
 
 The two areas don't have to match. Each owns its `pi/` and `rex/` folders and can add its own
-skills, extensions, or tabs there.
+skills, extensions, or tabs there. An area's skills go in `<area>/pi/skills/` and its extensions
+in `<area>/pi/extensions/`, and they load only in that area's orchestrator folders: SC and CL
+share everything under `personal/`, and EL loads only what is under `el/`. Neither gets the
+other's.
 
 ## How it fits together
 
@@ -119,7 +124,8 @@ skills, extensions, or tabs there.
 # 1. Load the cockpit action: add this line to ~/.config/rex/init.lua, then reload Rex's config.
 #    dofile(os.getenv("HOME") .. "/Code/pi-rex-workers/shared/rex/cockpit.lua")
 
-# 2. Set up an area's orchestrator folders (links AGENTS.md and workers.json, installs the package).
+# 2. Set up an area's orchestrator folders (links AGENTS.md and workers.json, installs the package,
+#    points the folder's skills and extensions at the area's).
 rex do shared/rex/install.lua area=personal
 rex do shared/rex/install.lua area=el        # run from an EL session
 
@@ -129,6 +135,13 @@ rex do cockpit
 ```
 
 Pi asks once per orchestrator folder to trust its `.pi/settings.json`.
+
+Install also sets `skills` and `extensions` in each orchestrator folder's `.pi/settings.json` to
+the area's `pi/skills/` and `pi/extensions/` (absolute paths), listing only the ones that exist.
+Other entries and keys in that file are kept, and running install again gives the same file. When
+an area gets its first `pi/skills/` or `pi/extensions/` folder, run install for that area again;
+files added later inside an existing folder need no new install, only a `/reload`. The merge uses
+`jq` (in macOS since 15).
 
 ## Updates
 
