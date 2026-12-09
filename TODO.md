@@ -59,6 +59,18 @@ This repo:
 - [x] `shared/bin/usage-report`, and the baseline in `docs/`.
 - [x] SC and CL folders no longer load the empty `personal` package.
 
+Enrich Layer (done from a session in that workspace; full report in `/tmp/el-setup-report.md`, and
+the numbers under that area's own agent directory):
+
+- [x] Its own Pi config directory, selected by folder through the fish hook that already selects
+      its Claude account, with a matching Rex resume rule. Six packages instead of nine.
+- [x] No dependency on this repo any more: its prompt, skill, fan-out copy and scripts live in its
+      workspace, and it moved from the Rex worker tools to pi-subagents.
+- [x] Compaction at about 200k in that config and on the `el` server account.
+- [x] Its orchestrator prompt rewritten along the same lines, approval rules kept word for word.
+- Changed outside that workspace, with backups beside each file: `~/.config/fish/config.fish` and
+  `~/.config/rex/init.lua`.
+
 ## Decided against, with the reason
 
 - **A clock extension** (elapsed time on every message). The orchestrator ends its turn after it
@@ -79,13 +91,21 @@ This repo:
 ## Left
 
 - [ ] **Server check after 08:00 UTC.** The server's Claude login hit its weekly limit on 2026-12-09,
-      so no server child could be run. Launch one worker on `allthings` from the SC folder and confirm
-      it resolves `medium` and the new reviewer.
+      so no server child could be run from either area. Launch one worker on `allthings` from the SC
+      folder and confirm it resolves `medium` and the new reviewer; launch one scout on the Enrich
+      Layer machine from that area's orchestrator.
+- [ ] **After that check passes**, in this order:
+  - close the Enrich Layer Pi sessions still open on the old config, then run that area's
+    `import-old-el-sessions` once;
+  - retire the worker tools (next item); until then they are that area's rollback path;
+  - drop the Enrich Layer machine from `~/.agents/pi/settings.mac.json`, the `ancestorConfigRoots`
+    entry from `~/.pi/agent/mcp-adapter.json`, and the "Enrich Layer" section of the `work-locally`
+    skill. Keep the boundary extension.
 - [ ] **Client send credentials (needs your decision).** `hjcloseouts_email/.env` on the server holds
       the Klaviyo key and list IDs, so any worker with a shell there can send to customers; the rule
       against it is prompt-only. Suggested: agents build the campaign, and the send step runs from a
       script whose key only your own shell has.
-- [ ] **Retire the worker tools** once Enrich Layer runs from its own workspace: delete `el/`,
+- [ ] **Retire the worker tools**: delete `el/`,
       `shared/pi/extensions/`, `shared/rex/`, `tests/`, `package.json`, `tsconfig.json`, `bun.lock`.
 - [ ] **`install.sh` drift that predates this work**: the source lists three packages
       (`ponytail`, `pi-plan-mode`, `rpiv-todo`) the live settings do not have, and lacks the
