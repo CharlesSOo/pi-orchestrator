@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Token use of Pi sessions, grouped by the folder they ran in.
+
+  usage-report [DAYS]              sessions on this machine, last DAYS days (default 14)
+  usage-report [DAYS] SSH_HOST     the same on another machine, e.g. allthings-dev
+
+Reads the session files under $PI_CODING_AGENT_DIR (default ~/.pi/agent). A turn is one assistant
+message. "ctx/turn" is what the model read per turn (input + cache read + cache write): on a
+flat-rate plan that, times the number of turns, is what uses up the window. "spawns" counts
+subagent and worker_spawn calls.
+"""
+import collections
+import glob
+import json
+import os
+import subprocess
+import sys
+import time
+
+
+def collect(days):
+    root = os.path.join(os.environ.get("PI_CODING_AGENT_DIR") or os.path.expanduser("~/.pi/agent"), "sessions")
+    since = time.time() - days * 86400
+    groups = collections.defaultdict(collections.Counter)
+    for path in glob.glob(os.path.join(root, "*", "**", "*.jsonl"), recursive=True):
+        if os.path.getmtime(path) < since:
+            continue
+        folder = os.path.relpath(path, root).split(os.sep)[0].strip("-")
+        g, turns = groups[folder], 0
+        with open(path, errors="ignore") as f:
+            for line in f:
+                try:
+                    m = json.loads(line).get("message") or {}
+                except ValueError:
+                    continue
+                u = m.get("usage")
+                if m.get("role") != "assistant" or not u:
+                    continue
+                turns += 1
+                g["ctx"] += u.get("input", 0) + u.get("cacheRead", 0) + u.get("cacheWrite", 0)
+                g["out"] += u.get("output", 0)
+                for c in m.get("content") if isinstance(m.get("content"), list) else []:
+                    if c.get("type") == "toolCall" and c.get("name") in ("subagent", "worker_spawn"):
+                        g["spawns"] += 1
+        if turns:
+            g["sessions"] += 1
+            g["turns"] += turns
+    return groups
+
+
+def main():
+    args = sys.argv[1:]
+    days = int(args.pop(0)) if args and args[0].isdigit() else 14
+    if args:
+        with open(__file__) as f:
+            sys.exit(subprocess.run(["ssh", args[0], "python3", "-", str(days)], stdin=f).returncode)
+    groups = collect(days)
+    total = collections.Counter()
+    for g in groups.values():
+        total.update(g)
+    rows = sorted(groups.items(), key=lambda kv: -kv[1]["ctx"]) + [("TOTAL", total)]
+    print(f"last {days} days, {os.uname().nodename}")
+    print(f"{'folder':44} {'sess':>5} {'turns':>6} {'ctx/turn':>9} {'ctx total':>10} {'output':>8} {'spawns':>6}")
+    for name, g in rows:
+        if not g["turns"]:
+            continue
+        print(
+            f"{name[-44:]:44} {g['sessions']:5} {g['turns']:6} {g['ctx'] / g['turns'] / 1000:8.0f}k "
+            f"{g['ctx'] / 1e6:9.1f}M {g['out'] / 1000:7.0f}k {g['spawns']:6}"
+        )
+
+
+main()

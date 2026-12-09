@@ -1,9 +1,0 @@
-{
-  "area": "cl",
-  "model": "claude-bridge/claude-opus-5-5",
-  "rex": "allthings",
-  "root": "/home/charles/Code",
-  "projects": {
-    "hjcloseouts": "hjcloseouts_email"
-  }
-}

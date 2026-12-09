@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Close the tabs that finished pi-subagents children leave open (each holds an idle Pi).
+# Run only when no child is still working: it ends every child in those tabs.
+#   close-child-tabs              tabs labelled subagent-* in this Rex session (machine "local")
+#   close-child-tabs <ssh host>   every tab in that host's "subagents" session, e.g. allthings-dev
+# The "subagents" session itself is kept: creating it again is slow and makes parallel launches fail.
+set -euo pipefail
+
+close_tabs='
+import json, subprocess, sys
+session, only_children = sys.argv[1], sys.argv[2] == "1"
+windows = json.loads(subprocess.check_output(["rex", "session", "inspect", session, "--json"])).get("windows", [])
+closed = 0
+for w in windows:
+    if only_children and not (w.get("label") or "").startswith("subagent-"):
+        continue
+    subprocess.run(["rex", "api", "call", "-s", session, "session.close_window", json.dumps({"window_id": w["window_id"]})],
+                   check=True, stdout=subprocess.DEVNULL)
+    closed += 1
+print(f"closed {closed} tabs")
+'
+
+if [ $# -eq 0 ]; then
+  [ -n "${REX_BLOCK:-}" ] || { echo "close-child-tabs: not in a Rex pane (REX_BLOCK is not set)" >&2; exit 1; }
+  python3 -c "$close_tabs" "$REX_BLOCK" 1
+else
+  ssh -o BatchMode=yes "$1" 'session=$(rex ls --json | python3 -c "
+import json, sys
+ids = [s[\"session_id\"] for s in json.load(sys.stdin)[\"sessions\"] if s.get(\"label\") == \"subagents\"]
+print(ids[0] if len(ids) == 1 else \"\")
+"); [ -n "$session" ] || { echo "no single subagents session on this host" >&2; exit 1; }; python3 - "$session" 0' <<<"$close_tabs"
+fi

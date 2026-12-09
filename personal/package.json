@@ -1,9 +1,0 @@
-{
-  "name": "pi-rex-workers-personal",
-  "private": true,
-  "description": "Skills and extensions for the SC and CL orchestrators",
-  "pi": {
-    "skills": ["./pi/skills"],
-    "extensions": ["./pi/extensions"]
-  }
-}
