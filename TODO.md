@@ -460,6 +460,16 @@ Layers:
       cc-extensions, usage, pi-subagents 0.87.0) are named in its manifest by paths inside the
       package, and npm put those folders beside it, so Pi finds none of them. That also means no
       second pi-subagents, so no filter was added.
+- [x] That package's `accounts` part can switch a session between Claude profiles and other
+      providers when a limit is hit, and rewrites the default model in Pi's settings. Switched off
+      for the Enrich Layer orchestrator folder with its own settings, in
+      `.pi/provider-accounts.json` there (`autoSwitch`, `inTurnRetry`, `subscriptionChain.enabled`
+      all false). One Claude account per machine (Charles, 2026-12-10): gmail on the Mac through
+      `~/.claude-me`, `m@charles.so` on the server. Empty `~/.claude-profiles` removed. Its "Left
+      the default model alone" warning can return when a model other than the default is picked
+      there, since the part cannot be unloaded without removing the package.
+- [ ] Decide: `~/.claude-server` and the launchd job `so.charles.claude-server-token` copy the
+      server login's access token to the Mac every 5 minutes for QuotaTracker. Keep or remove.
 - [x] The boundary extension is removed from the global config (2026-12-10, `agents_dots`
       `6f29fcc`, pulled on the server; copy in Trash `config-cleanup-20261210`). Charles's call: it
       blocked ordinary commands by text match, including reading its own file. What it did and
