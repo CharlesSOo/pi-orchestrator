@@ -105,8 +105,18 @@ the numbers under that area's own agent directory):
       symlinks; 42 company checkouts moved from `~/Code/enrichlayer` into the Enrich Layer folder;
       children on the `el` server account list 35 skills instead of 131; old CLI releases cleared
       (14 GB to 9.3 GB, about 7 GB more once old sessions end); a stale shim that had made 18 of 50
-      CLI updates fail was removed. The three reports are in `/tmp` (`enrich-setup-report-*.md`);
-      copy them into that area if they should be kept.
+      CLI updates fail was removed.
+- [x] Round 4 (2026-12-10), three decisions:
+  - One Claude account on this Mac: gmail (`~/.claude-me`) everywhere, set once in fish and in
+    `~/.zshenv`; the by-folder hook now only switches the Pi config directory. Both server accounts
+    are on `m@charles.so`. Checked: `claude auth status` and a Pi turn inside that folder.
+    Side effects: the company's Claude Code hooks in `~/.claude` no longer run for Pi sessions there
+    (not required), and its token telemetry no longer sees those sessions.
+  - Company CLIs are on PATH only inside that folder (fish adds `~/Library/pnpm` there and removes
+    it elsewhere; zsh never has it). The shims stay put, so the company updater is unaffected.
+    Checked inside, outside, and from a fresh Pi session.
+  - `~/Code/enrichlayer` moved to the Trash.
+- The four round reports are in `/tmp`; copy them into that area if they should be kept.
 
 ## Decided against, with the reason
 
@@ -164,12 +174,13 @@ against another machine over ssh (`docs/extensions.md`, "Remote Execution").
 
 ## Left
 
-- [ ] Read `/tmp/enrich-setup-report-4.md` (Rex session `enrich-own-pi-setup`). It covers three
-      decisions of 2026-12-10: gmail as the one Claude account on this Mac (the server stays on
-      `m@charles.so`; the zsh side is done), company CLIs on PATH only inside the Enrich Layer
-      folder, and `~/Code/enrichlayer` moved to the Trash as `enrichlayer-code-20261210`.
-- [ ] Empty that Trash folder once nothing in it is needed: it holds unpushed commits and uncommitted
-      changes that exist nowhere else.
+- [ ] Empty the Trash folder `enrichlayer-code-20261210` (8.9 GB, the old `~/Code/enrichlayer`) once
+      nothing in it is needed. No unpushed commit would be lost: all of them are also on the server.
+      What exists only there is uncommitted work: `company-pages-pipeline` (42 changed, 22 new files),
+      `content-factory` (31 and 11), `plausible` (21), `charles-mono-repo` (11), `tools` (7),
+      `mesh-llm` (6), `plugins-workspace` (3), one stash in the lander, two non-git folders, a few
+      notes and specs, and an `env` secrets file. The full list is in that area's round 4 backup,
+      `c-only-here.txt`.
 - [ ] `agents/shell.md`: runs a command in the background and wakes the orchestrator with the result,
       so it never waits inside a turn.
 - [ ] `rex/wait-session.lua`: exits when a Rex session's Pi reports done, blocked or error, or its
