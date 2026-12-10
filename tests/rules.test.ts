@@ -3,38 +3,45 @@ import { readFileSync } from "node:fs";
 import { parseConfig, renderRules } from "../src/rules.ts";
 
 const template = readFileSync(new URL("../rules/orchestrator.md", import.meta.url), "utf8");
-const config = { machine: "box", ssh: "box-dev", root: "/srv/code" };
-const env = { packageDir: "/pkg", hasTodo: false };
+const config = {
+  places: {
+    local: { root: "/Users/me/code", note: "Has the browser" },
+    box: { root: "/srv/code", ssh: "box-dev" },
+  },
+};
+const env = { packageDir: "/pkg", hasTodo: false, hasSubsession: false };
 
-test("parseConfig accepts the required fields and an optional project list", () => {
+test("parseConfig accepts places with a root, and optional ssh and note", () => {
   expect(parseConfig(JSON.stringify(config))).toEqual(config);
-  const withProjects = { ...config, projects: { acme: "acme_email" } };
-  expect(parseConfig(JSON.stringify(withProjects))).toEqual(withProjects);
 });
 
 test("parseConfig names what is missing or malformed", () => {
-  expect(() => parseConfig(JSON.stringify({ machine: "box", ssh: "box-dev" }))).toThrow('missing "root"');
-  expect(() => parseConfig(JSON.stringify({ ...config, projects: {} }))).toThrow('"projects"');
-  expect(() => parseConfig(JSON.stringify({ ...config, projects: ["a"] }))).toThrow('"projects"');
-  expect(() => parseConfig("[]")).toThrow("JSON object");
+  expect(() => parseConfig("{}")).toThrow('"places"');
+  expect(() => parseConfig(JSON.stringify({ places: {} }))).toThrow('"places"');
+  expect(() => parseConfig(JSON.stringify({ places: { box: { ssh: "x" } } }))).toThrow('place "box" is missing "root"');
+  expect(() => parseConfig(JSON.stringify({ places: { box: { root: "/r", note: "" } } }))).toThrow('"note"');
+  expect(() => parseConfig(JSON.stringify({ places: { local: { root: "/r", ssh: "me" } } }))).toThrow('takes no "ssh"');
+  expect(() => parseConfig("[]")).toThrow('"places"');
 });
 
 test("the shipped template renders with no placeholder left", () => {
   const text = renderRules(template, config, env);
   expect(text).not.toContain("{{");
-  expect(text).toContain('machine: "box"');
-  expect(text).toContain("ssh box-dev");
+  expect(text).toContain("- `local`, this machine: projects are folders under `/Users/me/code`. Has the browser.");
+  expect(text).toContain("- `box`: projects are folders under `/srv/code`. Quick commands there: `ssh box-dev`.");
   expect(text).toContain("/pkg/workflows/fan-out.js");
-  expect(text).toContain("/pkg/bin/close-child-tabs box-dev");
-  expect(text).toContain("Any folder directly under it is a project");
+  expect(text).toContain("/pkg/bin/close-child-tabs");
   expect(text).toContain("**Stay answerable.**");
   expect(text).toContain('agent: "shell"');
+  expect(text).toContain("You decide which; none is required.");
 });
 
-test("a project list limits the folders", () => {
-  const text = renderRules(template, { ...config, projects: { acme: "acme_email", site: "site" } }, env);
-  expect(text).toContain("Work only in these project folders: `acme_email` (acme), `site`.");
-  expect(text).not.toContain("Any folder directly under it");
+test("the sub-session way appears only when that tool is active", () => {
+  expect(renderRules(template, config, env)).not.toContain("`subsession` tool");
+  const withIt = renderRules(template, config, { ...env, hasSubsession: true });
+  expect(withIt).toContain("- **A sub-session** (the `subsession` tool)");
+  // It sits in the list of ways, before the next paragraph.
+  expect(withIt.indexOf("**A sub-session**")).toBeLessThan(withIt.indexOf("**Stay answerable.**"));
 });
 
 test("the todo rule appears only when the todo tool is active", () => {

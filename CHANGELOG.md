@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.0.0] - 2026-12-10
+
+One orchestrator, decided by the model.
+
+- `orchestrator.json` now lists `places` (each with a `root`, and an `ssh` host and a `note` when
+  useful) instead of one `machine`. The old shape is an error.
+- The rules give the places and the ways to get work done (itself, a subagent, a sub-session) as
+  facts and leave both choices to the model. There is no rule that work happens on a server.
+- Sub-sessions come from pi-rex-subsession, now a dependency, switched on in orchestrator folders
+  only.
+- Removed: the `spawn-session` and `work-locally` skills and `bin/wait-session`, which the
+  sub-session plugin and the new rules replace.
+
 ## [1.1.0] - 2026-12-10
 
 The orchestrator never waits inside a turn.

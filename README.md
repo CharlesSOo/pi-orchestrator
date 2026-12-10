@@ -1,35 +1,34 @@
 # pi-orchestrator
 
-A Pi package that turns a folder into an orchestrator: a Pi session you talk to, which hands project
-work to pi-subagents children and Rex sessions on a server, using the fewest agents and turns that
-get the work done.
+A Pi package that turns a folder into an orchestrator: a Pi session you talk to, which gets project
+work done itself, through subagents, or through sub-sessions, and stays free to talk while they
+work.
 
-It needs [pi-subagents](https://github.com/nicobailon/pi-subagents) and Rex.
+It needs [pi-subagents](https://github.com/nicobailon/pi-subagents) and Rex. Sub-sessions come from
+[pi-rex-subsession](https://github.com/CharlesSOo/pi-rex-subsession), which this package depends on
+and switches on in orchestrator folders only.
 
 ## What it does
 
-A Pi started in an orchestrator folder gets these rules in its system prompt. It answers questions
-itself and picks the lightest route for project work:
+A Pi started in an orchestrator folder gets these rules in its system prompt, and the `subsession`
+tool. The rules give it facts and leave the decisions to it:
 
-| Route | When |
-|---|---|
-| Here, over ssh | questions, and anything a few commands settle |
-| One `worker` child on the server | a change whose result the conversation needs |
-| The fan-out workflow | parts that do not wait on each other |
-| A Rex session on the server | long or independent work you want to watch or steer |
+- **Places.** Where work can happen (this machine, each server) and where their projects are. It
+  chooses from where the repository lives, what only this machine can do, and what you say.
+- **Ways to get work done.** Do it itself; a subagent, narrow, whose result comes back; or a
+  sub-session, a full Pi in its own Rex session that you can open and watch. None is required.
+- **Stay answerable.** It never waits inside a turn. Anything slow runs as a child or a background
+  command, and it is woken when that finishes.
+- **Checking.** It runs the project's own test or build command itself after a worker reports; a
+  separate `reviewer` is for projects with nothing to run and for changes expensive to undo.
+- **Results live in files**, not in its context.
 
-A worker owns a change from reading the code to passing tests. The orchestrator then runs the
-project's own test or build command itself; a separate `reviewer` is for projects with nothing to
-run and for changes that are expensive to undo. With the `todo_write` tool installed, it keeps the
-run's steps on the todo list.
-
-Why it is shaped this way is in `TODO.md` and `docs/`: what this setup costs is the context read per
-turn, times the number of turns, and every child that finishes is another turn.
+With the `todo_write` tool installed, it keeps the run's steps on the todo list.
 
 ## Install
 
-Install it for the user, on every machine where an orchestrator or its children run. Children
-resolve their agents on the machine they run on, so the server needs the package too.
+Install it for the user, on every machine where an orchestrator or its subagents run. A subagent
+resolves its agent on the machine it runs on, so a server needs the package for the reviewer.
 
 ```sh
 pi install git:github.com/CharlesSOo/pi-orchestrator
@@ -58,32 +57,34 @@ review required", which asks for the reviewer this package makes optional. Set `
 
 Put two files in it and start Pi there.
 
-`orchestrator.json`, where this area's project work runs:
+`orchestrator.json`, the places work can happen:
 
 ```json
-{ "machine": "allthings", "ssh": "allthings-dev", "root": "/home/charles/Code",
-  "projects": { "acme": "acme_email" } }
+{
+  "places": {
+    "local": { "root": "/Users/me/code", "note": "Has the browser for visual checks" },
+    "allthings": { "root": "/home/charles/Code", "ssh": "allthings-dev" }
+  }
+}
 ```
 
-- `machine`: the pi-subagents machine, which is also the Rex host label (`rex hosts`).
-- `ssh`: the ssh host for commands the orchestrator runs itself.
-- `root`: the folder that holds the projects on that machine.
-- `projects`: project name to folder under `root`. When present, only these folders are projects;
-  leave it out and any folder under `root` is one.
+- A key is the name the orchestrator passes as `machine`: a pi-subagents machine and Rex host
+  label. `local` is this machine.
+- `root`: the folder that holds the projects there.
+- `ssh`: the ssh host for quick commands the orchestrator runs there itself. Not for `local`.
+- `note`: anything else that bears on choosing the place, in a sentence.
 
 `AGENTS.md`, who this orchestrator is and what it must never do. Nothing about how work gets done;
 that comes from the package:
 
 ```markdown
-# CL: client work
+# Front desk for client work
 
-This session is the front desk for client work. Each client is one project.
-
-- Keep each client's work, files and credentials apart from other clients and from personal work.
+- Keep each client's work, files and credentials apart from other clients.
 - Anything a client's customers will see needs my OK first, every time.
 ```
 
-Folders without an `orchestrator.json` are unaffected, apart from the skills and the agent below.
+Folders without an `orchestrator.json` are unaffected, apart from the agents below.
 
 An orchestrator rarely needs every skill installed for its area, and each one costs tokens on every
 turn. To list only some, set `skills` in the folder's `.pi/settings.json` to `"!*"` followed by one
@@ -93,19 +94,15 @@ skill is filtered on its package entry instead).
 ## What is in the package
 
 ```
-extensions/orchestrator.ts   adds the rules to the system prompt in an orchestrator folder
-extensions/rex-session.ts    sets REX_SESSION, which machine: "local" children need
+extensions/orchestrator.ts   in an orchestrator folder: adds the rules, switches on sub-sessions
+extensions/rex-session.ts    sets REX_SESSION, which machine: "local" subagents need
 rules/orchestrator.md        the rules text; {{placeholders}} are filled from orchestrator.json
 src/rules.ts                 config parsing and rendering (tests/rules.test.ts)
 agents/reviewer.md           the reviewer: may run checks with bash, edits nothing, answers PASS or FAIL
 agents/shell.md              runs a command in the background and wakes the session with the result
-skills/spawn-session/        start a fresh Pi in its own Rex session, here or with -S HOST on a server
-skills/work-locally/         "do this local": keep a task on this machine
-workflows/fan-out.js         several children at once: 3 at a time, one retry on a transient launch
+workflows/fan-out.js         several subagents at once: 3 at a time, one retry on a transient launch
                              failure, a row per task, long replies cut short
-bin/wait-session             waits for a Rex session's Pi to finish and brings its report file back
-rex/wait-session.lua         the Rex side of that: follows the session's Program Status events
-bin/close-child-tabs         closes the idle tabs finished children leave open
+bin/close-child-tabs         closes the idle tabs finished subagents leave open
 bin/usage-report             token use per session folder, here or on another machine
 ```
 

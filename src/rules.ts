@@ -1,51 +1,68 @@
-// Pure logic behind the orchestrator extension: the area config and the rules text. No I/O here.
+// Pure logic behind the orchestrator extension: the folder's config and the rules text. No I/O here.
 
-/** `orchestrator.json` in an orchestrator folder: where that area's project work runs. */
-export interface Config {
-  /** pi-subagents machine label and Rex host label of the server, such as `allthings`. */
-  machine: string;
-  /** ssh host for commands the orchestrator runs itself on that server. */
-  ssh: string;
-  /** Folder that holds the projects on that server. */
+/** One place work can happen. */
+export interface Place {
+  /** Folder that holds the projects there. */
   root: string;
-  /** Project name to folder under `root`. When present, only these folders are projects. */
-  projects?: Record<string, string>;
+  /** ssh host for commands the orchestrator runs there itself. Not for this machine. */
+  ssh?: string;
+  /** Anything else that bears on choosing this place, in a sentence. */
+  note?: string;
 }
 
-const isRecordOfStrings = (v: unknown): v is Record<string, string> =>
-  typeof v === "object" && v !== null && !Array.isArray(v) && Object.values(v).every((x) => typeof x === "string" && x !== "");
+/**
+ * `orchestrator.json` in an orchestrator folder: the places work can happen. A key is the name
+ * the orchestrator passes as `machine` (a pi-subagents machine and Rex host label); `local` is
+ * this machine.
+ */
+export interface Config {
+  places: Record<string, Place>;
+}
+
+export const LOCAL = "local";
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const isText = (v: unknown): v is string => typeof v === "string" && v !== "";
 
 export function parseConfig(json: string): Config {
   const raw: unknown = JSON.parse(json);
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) throw new Error("orchestrator.json must be a JSON object");
-  const { machine, ssh, root, projects } = raw as Record<string, unknown>;
-  for (const [key, value] of Object.entries({ machine, ssh, root })) {
-    if (typeof value !== "string" || value === "") throw new Error(`orchestrator.json is missing "${key}"`);
+  if (!isObject(raw) || !isObject(raw.places) || Object.keys(raw.places).length === 0) {
+    throw new Error(`orchestrator.json needs "places": at least one of { "<name>": { "root": "..." } }`);
   }
-  if (projects !== undefined && (!isRecordOfStrings(projects) || Object.keys(projects).length === 0)) {
-    throw new Error(`orchestrator.json "projects" must map project names to folder names`);
+  const places: Record<string, Place> = {};
+  for (const [name, value] of Object.entries(raw.places)) {
+    if (!isObject(value) || !isText(value.root)) throw new Error(`orchestrator.json: place "${name}" is missing "root"`);
+    for (const key of ["ssh", "note"] as const) {
+      if (value[key] !== undefined && !isText(value[key])) throw new Error(`orchestrator.json: place "${name}" has an empty or non-text "${key}"`);
+    }
+    if (name === LOCAL && value.ssh !== undefined) throw new Error(`orchestrator.json: "local" is this machine and takes no "ssh"`);
+    places[name] = { root: value.root, ...(value.ssh ? { ssh: value.ssh as string } : {}), ...(value.note ? { note: value.note as string } : {}) };
   }
-  return { machine: machine as string, ssh: ssh as string, root: root as string, ...(projects ? { projects } : {}) };
+  return { places };
 }
 
 const TODO_RULE =
-  "- Keep the run on the todo list (`todo_write`): one item per piece of work, updated when a child starts, finishes or fails. It is how I see what you are doing.\n";
+  "- Keep the run on the todo list (`todo_write`): one item per piece of work, updated when an agent starts, finishes or fails. It is how I see what you are doing.\n";
 
-function projectsSentence(projects: Config["projects"]): string {
-  if (!projects) return "Any folder directly under it is a project, named by its folder name.";
-  const list = Object.entries(projects).map(([name, folder]) => (name === folder ? `\`${folder}\`` : `\`${folder}\` (${name})`));
-  return `Work only in these project folders: ${list.join(", ")}.`;
+const SUBSESSION_ROUTE =
+  "- **A sub-session** (the `subsession` tool): a full Pi in its own Rex session, with everything a normal session has, which I can open and watch. For a piece of work big enough to deserve its own context. It costs a whole session, so it is not for anything a subagent or a few commands would settle.\n";
+
+function placeLine(name: string, p: Place): string {
+  const where = name === LOCAL ? "`local`, this machine" : `\`${name}\``;
+  const ssh = p.ssh ? ` Quick commands there: \`ssh ${p.ssh}\`.` : "";
+  const note = p.note ? ` ${p.note.replace(/\s*$/, "").replace(/([^.!?])$/, "$1.")}` : "";
+  return `- ${where}: projects are folders under \`${p.root}\`.${ssh}${note}`;
 }
 
-/** The rules for one area: `template` with the area's values, the package's own paths and the optional rules filled in. */
-export function renderRules(template: string, config: Config, env: { packageDir: string; hasTodo: boolean }): string {
+/** The rules for one folder: `template` with its places, the package's own paths and the optional parts filled in. */
+export function renderRules(template: string, config: Config, env: { packageDir: string; hasTodo: boolean; hasSubsession: boolean }): string {
   const values: Record<string, string> = {
-    machine: config.machine,
-    ssh: config.ssh,
-    root: config.root,
-    projects: projectsSentence(config.projects),
+    places: Object.entries(config.places)
+      .map(([name, p]) => placeLine(name, p))
+      .join("\n"),
     package: env.packageDir,
     todo: env.hasTodo ? TODO_RULE : "",
+    subsession: env.hasSubsession ? SUBSESSION_ROUTE : "",
   };
   return template
     .replace(/\{\{(\w+)\}\}/g, (placeholder, key: string) => {
