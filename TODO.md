@@ -470,6 +470,12 @@ Layers:
       there, since the part cannot be unloaded without removing the package.
 - [ ] Decide: `~/.claude-server` and the launchd job `so.charles.claude-server-token` copy the
       server login's access token to the Mac every 5 minutes for QuotaTracker. Keep or remove.
+- [x] Rules changed (2026-12-10, `b067d24`, updated in both Pi configs on the Mac): work in a
+      repository on another machine goes to an agent started there, not `ssh` one command at a
+      time; and the project's check runs once, by whoever made the change. Asked for by Charles
+      after the Enrich Layer orchestrator (on Gemini) did a whole task over `ssh` and reached 232k
+      of context. This also closes "tests run twice" from the ten-anti-pattern table. Not yet
+      seen working in a live session.
 - [x] The boundary extension is removed from the global config (2026-12-10, `agents_dots`
       `6f29fcc`, pulled on the server; copy in Trash `config-cleanup-20261210`). Charles's call: it
       blocked ordinary commands by text match, including reading its own file. What it did and
