@@ -214,12 +214,17 @@ Decided 2026-12-10. Repo: `github.com/CharlesSOo/pi-rex-subsession` (public).
 
 Layers:
 
-- [ ] 1. `subsession` tool (start, send, list, close), a watcher per Rex host, the status line and
-      widget, the wake message, the report file. Local first.
+- [x] 1. Version 0.2.0 (2026-12-10): the `subsession` tool (start, send, list, close), a watcher
+      per Rex host, the footer status and a widget row per sub-session, the wake message, and the
+      report file copied next to the main session. Installed for the user on this Mac. Checked in a
+      live run on this Mac: a main session started a sub-session and ended its turn, was woken when
+      it finished, read the report from its own session folder, sent a follow-up, was woken again,
+      and closed it.
 - [ ] 2. Placement help: a `where` action that asks each place whether it has a repository and how
       current its copy is.
 - [ ] 3. Richer rows: the model and what it is doing now.
 - [ ] 4. Try it on `allthings` after the server's Claude limit resets.
+- [ ] Install it in the Enrich Layer Pi config (from a session in that folder).
 - [ ] Then remove what it replaces from `pi-orchestrator`: the `spawn-session` skill, `bin/wait-session`
       and `rex/wait-session.lua`. The `shell` agent stays, for background commands.
 
