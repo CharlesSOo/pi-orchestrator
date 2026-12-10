@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.1.0] - 2026-12-10
+
+Subagents only.
+
+- Sub-sessions are gone: no `subsession` tool, no dependency on pi-rex-subsession. In four days of
+  use the model started 247 subagents and 51 workflows against 8 sub-sessions, 7 of them tests, and
+  it already steers and resumes subagents, which show as Rex tabs.
+- For a session the user wants to open and type into, the rules point at Rex's own skill.
+- Work in a repository on another machine goes to an agent started there, not `ssh` one command at
+  a time; the project's check runs once, by whoever made the change.
+
 ## [2.0.0] - 2026-12-10
 
 One orchestrator, decided by the model.

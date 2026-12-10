@@ -9,7 +9,7 @@ const config = {
     box: { root: "/srv/code", ssh: "box-dev" },
   },
 };
-const env = { packageDir: "/pkg", hasTodo: false, hasSubsession: false };
+const env = { packageDir: "/pkg", hasTodo: false };
 
 test("parseConfig accepts places with a root, and optional ssh and note", () => {
   expect(parseConfig(JSON.stringify(config))).toEqual(config);
@@ -36,12 +36,13 @@ test("the shipped template renders with no placeholder left", () => {
   expect(text).toContain("You decide which; none is required.");
 });
 
-test("the sub-session way appears only when that tool is active", () => {
-  expect(renderRules(template, config, env)).not.toContain("`subsession` tool");
-  const withIt = renderRules(template, config, { ...env, hasSubsession: true });
-  expect(withIt).toContain("- **A sub-session** (the `subsession` tool)");
+test("there is one way to start an agent, and Rex sessions are left to the rex skill", () => {
+  const text = renderRules(template, config, env);
+  expect(text).not.toContain("subsession");
+  expect(text).not.toContain("sub-session");
+  expect(text).toContain("the `rex` skill (or `rex skill show`)");
   // It sits in the list of ways, before the next paragraph.
-  expect(withIt.indexOf("**A sub-session**")).toBeLessThan(withIt.indexOf("**Stay answerable.**"));
+  expect(text.indexOf("**A Rex session I can open**")).toBeLessThan(text.indexOf("**Stay answerable.**"));
 });
 
 test("the todo rule appears only when the todo tool is active", () => {

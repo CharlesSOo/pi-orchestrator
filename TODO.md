@@ -348,6 +348,8 @@ against another machine over ssh (`docs/extensions.md`, "Remote Execution").
 
 ## Sub-sessions: `pi-rex-subsession`, its own plugin
 
+**Retired 2026-12-10** (see Decide, under Left). What follows describes the plugin as it was.
+
 Decided 2026-12-10. Repo: `github.com/CharlesSOo/pi-rex-subsession` (public).
 
 - **The main session is the orchestrator.** It stays usable while anything runs.
@@ -409,7 +411,7 @@ Layers:
     wait loop). Turn that notice off for `shell` runs (`control` in the call or in
     `subagents` settings; default `needsAttentionAfterMs: 60000` in
     `src/runs/shared/subagent-control.ts:19`), and say so in the rules example.
-- [ ] `pi-rex-subsession` 0.3.0, managed like a subagent:
+- [ ] ~~`pi-rex-subsession` 0.3.0~~ **Dropped 2026-12-10: sub-sessions are retired** (see Decide). The list below is kept for the record:
   - the default call starts one; `status`, `steer`, `stop` replace `list`, `send`, `close`;
   - the wake message says how long it ran;
   - the report request also asks for anything about the brief or the machine that got in its way;
@@ -449,13 +451,12 @@ Layers:
 
 ### Decide
 
-- [ ] **Sub-sessions: retire them and use subagents only?** (Charles asked 2026-12-10; recommended: yes.)
+- [x] **Sub-sessions retired, subagents only** (Charles, 2026-12-10; `pi-orchestrator` 2.1.0).
       Four days of session logs on the Mac: 247 subagent runs and 51 workflows, with 196 `steer`
-      and 81 `resume` calls, against 8 sub-session starts, 7 of them tests from the home folder.
-      The model picks subagents, already keeps talking to them, and they already show as Rex tabs.
-      Retiring means: drop the `pi-rex-subsession` dependency and the 0.3.0 build, one tool
-      description less per turn, one name on screen. Lost: a full Pi that stays open in its own
-      Rex session for Charles to take over; for that, open a Rex session by hand. Waiting on his go.
+      and 81 `resume` calls, against 8 sub-session starts, 7 of them tests. The `subsession` tool
+      and the dependency are gone. For a session Charles wants to open and type into, the rules
+      point at Rex's own skill (`rex skill show`); the orchestrator does not track it.
+      `pi-rex-subsession` stays as a public repository, unused, with a note in its README.
 
 - [ ] context-mode's 4,096-byte cut: keep it, or take context-mode out of orchestrator sessions.
       The eval arm above answers it. Either way `CTX_REPLACE_TRIGGER_BYTES` in fish does nothing

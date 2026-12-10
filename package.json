@@ -1,9 +1,9 @@
 {
   "name": "pi-orchestrator",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
-  "description": "Orchestrator rules for Pi: hand project work to pi-subagents children and Rex sessions with the fewest agents and turns",
+  "description": "Orchestrator rules for Pi: hand project work to pi-subagents children with the fewest agents and turns",
   "keywords": [
     "pi-package"
   ],
@@ -29,8 +29,5 @@
     "@earendil-works/pi-coding-agent": "1.8.0",
     "@types/bun": "^1.4.5",
     "typescript": "^7.0.2"
-  },
-  "dependencies": {
-    "pi-rex-subsession": "github:CharlesSOo/pi-rex-subsession#v0.2.2"
   }
 }

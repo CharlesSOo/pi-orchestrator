@@ -44,9 +44,6 @@ export function parseConfig(json: string): Config {
 const TODO_RULE =
   "- Keep the run on the todo list (`todo_write`): one item per piece of work, updated when an agent starts, finishes or fails. It is how I see what you are doing.\n";
 
-const SUBSESSION_ROUTE =
-  "- **A sub-session** (the `subsession` tool): a full Pi in its own Rex session, with everything a normal session has, which I can open and watch. For a piece of work big enough to deserve its own context. It costs a whole session, so it is not for anything a subagent or a few commands would settle.\n";
-
 function placeLine(name: string, p: Place): string {
   const where = name === LOCAL ? "`local`, this machine" : `\`${name}\``;
   const ssh = p.ssh ? ` Quick commands there: \`ssh ${p.ssh}\`.` : "";
@@ -55,14 +52,13 @@ function placeLine(name: string, p: Place): string {
 }
 
 /** The rules for one folder: `template` with its places, the package's own paths and the optional parts filled in. */
-export function renderRules(template: string, config: Config, env: { packageDir: string; hasTodo: boolean; hasSubsession: boolean }): string {
+export function renderRules(template: string, config: Config, env: { packageDir: string; hasTodo: boolean }): string {
   const values: Record<string, string> = {
     places: Object.entries(config.places)
       .map(([name, p]) => placeLine(name, p))
       .join("\n"),
     package: env.packageDir,
     todo: env.hasTodo ? TODO_RULE : "",
-    subsession: env.hasSubsession ? SUBSESSION_ROUTE : "",
   };
   return template
     .replace(/\{\{(\w+)\}\}/g, (placeholder, key: string) => {
