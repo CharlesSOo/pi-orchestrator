@@ -70,6 +70,20 @@ The same cut applies outside the package, where the fixed cost is larger: about 
 read on every turn before any work (ten packages, forty skills listed, a 7 kB `AGENTS.md`), against
 about 1,300 for these rules.
 
+## Measured 2026-12-10 (`bin/usage-report 2`, this Mac)
+
+600.9M context tokens read in two days, 3,981 model calls, 151k per call (baseline: about 607M a
+day at 206k per call, so roughly half the daily rate). Where it went:
+
+- 399.7M: the Enrich Layer orchestrator folder, 34 sessions, 2,757 calls at 145k each.
+- 179.5M: the home folder, of which 152.9M is one session, the long one this work was done in. It
+  reached 763k per call before the compaction setting existed (calls 150 to 400 ran at 300k to
+  650k) and has run at 110k to 150k since.
+
+What it shows: the cost is long sessions, not rules text. Every tool call re-reads the whole
+conversation, so one call in a 150k session costs what five cost in a fresh one. The lever is a
+fresh session per piece of work, with this file as the handover, and fewer, larger tool calls.
+
 ## Second pass against the sources, 2026-12-10
 
 Charles asked to read the links above again and check the setup against them. Where it stands:
