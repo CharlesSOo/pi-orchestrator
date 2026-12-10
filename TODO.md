@@ -75,6 +75,13 @@ This package (`pi-orchestrator`, renamed from pi-rex-workers on 2026-12-10):
       empty reply counts as failed, a child's `ok: false` is respected, long replies cut to head and
       tail with the `runId`. Checked locally.
 - [x] The Rex worker tools are removed; the last version is the tag `rex-workers-final`.
+- [x] 2.0.0, one orchestrator and the model decides (2026-12-10): `orchestrator.json` lists places
+      (root, ssh host, a note) instead of one machine; the rules give the places and the three ways
+      to get work done (itself, a subagent, a sub-session) as facts and require none; the
+      `work-locally` skill is folded into them. Checked in a live run: for a one-line change it
+      looked at where the repository was, found it only on this Mac and did it itself; asked for a
+      bigger one to watch, it started a sub-session, answered an unrelated question at once, and
+      checked the result when it was woken.
 - [x] 1.1.0, the orchestrator never waits inside a turn (2026-12-10):
   - `agents/shell.md` runs a command in the background as a pi-subagents run and wakes the session
     with its output; a failing command comes back as a failed run with its stderr. Checked.
@@ -232,11 +239,13 @@ Layers:
       doing now. Pi only reports its state to Rex, so the rest has to come from the sub-session's
       screen (read with Lua) or from a small status file it keeps.
 - [ ] 4. Try it on `allthings` after the server's Claude limit resets.
-- [ ] Installing it in the Enrich Layer orchestrator folder was handed to the Rex session
-      `enrich-own-pi-setup` (brief: `/tmp/enrich-brief-5.md`). Check that it landed, and that only
-      the orchestrator folder has the tool.
-- [ ] Then remove what it replaces from `pi-orchestrator`: the `spawn-session` skill, `bin/wait-session`
-      and `rex/wait-session.lua`. The `shell` agent stays, for background commands.
+- [x] One install (2026-12-10): `pi-orchestrator` 2.0.0 depends on this plugin and switches it on
+      itself, only in a folder with an `orchestrator.json`. Checked with the installed copy: an
+      orchestrator folder has the rules and the tool, a plain folder has neither.
+- [ ] The orchestrator in the Enrich Layer folder is being moved to 2.0.0 by the Rex session
+      `enrich-own-pi-setup` (brief: `/tmp/enrich-brief-6.md`). Check that it landed.
+- [x] Removed from `pi-orchestrator` what the plugin replaces: the `spawn-session` skill and
+      `bin/wait-session` with its Lua. The `shell` agent stays, for background commands.
 
 ## Left
 
@@ -249,11 +258,6 @@ Layers:
       `c-only-here.txt`.
 - [ ] `rex/close-finished.lua` in place of `bin/close-child-tabs`: closes child tabs whose Pi is done
       or idle and leaves working and blocked ones, so it is safe to run at any time.
-- [ ] Rules: places as facts and the model chooses (no "local mode", no "work happens on the
-      server"); "stay answerable" (no sleep or poll loops, no `async: false`, no `bg_wait`); a slow
-      command runs in a Rex block with `rex run --wait` through `shell`; one paragraph on what Rex
-      is for.
-- [ ] `orchestrator.json` lists places instead of one machine; `work-locally` folds into the rules.
 - [ ] Try it on a real run: a slow command and a Rex session running, a question asked meanwhile,
       both wakes arriving. Also watch the orchestrator keep its steps on the todo list.
 - [ ] Try `codemode` in the orchestrator and measure turns per task.
