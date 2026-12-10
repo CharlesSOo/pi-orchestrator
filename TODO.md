@@ -124,6 +124,30 @@ compared against the post's summary and missed four of these.
 And the post's two closing asks, both missing: a before-and-after eval, and a way for an agent to
 report trouble.
 
+**Third pass, 2026-12-10 evening** (after 2.1.0, the compaction revert and the sub-session removal):
+
+- Fixed since the table: the check runs once (`rules/orchestrator.md:34`); the `subsession` tool is gone.
+- Still open, unchanged: the retry and close-tabs chores (`:42`, `:43`); context-mode's 4,096-byte
+  cut; no time signal; the orchestrator at high effort, never tried at medium; no eval; no way to
+  report trouble.
+- New findings:
+  - **A false "stuck" signal.** pi-subagents marks a child `[attention]` after 60 s without output
+    and wakes the orchestrator. On a 27-minute worker running tests it answered "Still not stuck"
+    more than once, each a full turn at over 230k of context.
+  - **Three stale lines that contradict the rules:** `~/.agents/pi/AGENTS.md:3-5` ("Delegate only
+    when I ask", and it names the removed `spawn-session` skill); `~/el/.pi/agent/AGENTS.md:3`
+    (the same sentence); `~/el/orchestrator/AGENTS.md:3` (projects are "on the server" only).
+  - **A wrong resource fact:** `~/el/.pi/agent/AGENTS.md:7` says Claude Max is the one subscription,
+    while that config now starts on Gemini through Antigravity.
+  - **`fan-out.js` cuts each reply to 4,000 + 2,000 characters**, while the rules say the check's
+    output decides. The full reply is in the file; the row should say so or carry the path.
+  - **The rules are still about 950 words of how-to** (briefs, checking, worktree commands, a call
+    example). The thin draft at the top is the fix.
+  - Settings drift: the Enrich Layer config runs the worker at `low` and the scout on Sonnet 5; the
+    Mac runs the worker at `medium` and the scout on Sonnet 5.5.
+  - Worth a look, not a verdict: in four days the Enrich Layer orchestrator sent 196 `steer` and 49
+    `status` calls for 221 runs.
+
 Decided from this pass:
 
 - **No package for the agents an orchestrator starts.** A session can be started in any folder on
