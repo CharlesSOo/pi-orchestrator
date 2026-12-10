@@ -283,14 +283,6 @@ Later on 2026-12-10:
 
 ## Decided against, with the reason
 
-- [ ] **Sub-sessions: retire them and use subagents only?** (Charles asked 2026-12-10; recommended: yes.)
-      Four days of session logs on the Mac: 247 subagent runs and 51 workflows, with 196 `steer`
-      and 81 `resume` calls, against 8 sub-session starts, 7 of them tests from the home folder.
-      The model picks subagents, already keeps talking to them, and they already show as Rex tabs.
-      Retiring means: drop the `pi-rex-subsession` dependency and the 0.3.0 build, one tool
-      description less per turn, one name on screen. Lost: a full Pi that stays open in its own
-      Rex session for Charles to take over; for that, open a Rex session by hand. Waiting on his go.
-
 - **A clock extension** (elapsed time on every message). The orchestrator ends its turn after it
   launches children, so it is not pacing anything a clock would change. The prompts carry the one
   sentence the Opus 5.5 docs give for this case. Revisit if a session ever runs children in a loop.
@@ -456,6 +448,14 @@ Layers:
       repository and how current its copy is.
 
 ### Decide
+
+- [ ] **Sub-sessions: retire them and use subagents only?** (Charles asked 2026-12-10; recommended: yes.)
+      Four days of session logs on the Mac: 247 subagent runs and 51 workflows, with 196 `steer`
+      and 81 `resume` calls, against 8 sub-session starts, 7 of them tests from the home folder.
+      The model picks subagents, already keeps talking to them, and they already show as Rex tabs.
+      Retiring means: drop the `pi-rex-subsession` dependency and the 0.3.0 build, one tool
+      description less per turn, one name on screen. Lost: a full Pi that stays open in its own
+      Rex session for Charles to take over; for that, open a Rex session by hand. Waiting on his go.
 
 - [ ] context-mode's 4,096-byte cut: keep it, or take context-mode out of orchestrator sessions.
       The eval arm above answers it. Either way `CTX_REPLACE_TRIGGER_BYTES` in fish does nothing
