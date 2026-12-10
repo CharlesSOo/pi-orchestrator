@@ -23,7 +23,7 @@ project's own test or build command itself; a separate `reviewer` is for project
 run and for changes that are expensive to undo. With the `todo_write` tool installed, it keeps the
 run's steps on the todo list.
 
-Why it is shaped this way is in `docs/` and `TODO.md`: what this setup costs is the context read per
+Why it is shaped this way is in `docs/notes-2026-12.md`: what this setup costs is the context read per
 turn, times the number of turns, and every child that finishes is another turn.
 
 ## Install
