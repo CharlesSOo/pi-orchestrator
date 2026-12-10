@@ -246,8 +246,16 @@ Layers:
 - [x] One install (2026-12-10): `pi-orchestrator` 2.0.0 depends on this plugin and switches it on
       itself, only in a folder with an `orchestrator.json`. Checked with the installed copy: an
       orchestrator folder has the rules and the tool, a plain folder has neither.
-- [ ] The orchestrator in the Enrich Layer folder is being moved to 2.0.0 by the Rex session
-      `enrich-own-pi-setup` (brief: `/tmp/enrich-brief-6.md`). Check that it landed.
+- [x] The orchestrator in the Enrich Layer folder is on 2.0.0 (done by its Rex session,
+      2026-12-10). It flagged two lines it left alone: the area's `AGENTS.md` still says "Delegate
+      only when I ask or the folder's AGENTS.md says so", and the orchestrator folder's `AGENTS.md`
+      still describes projects as living on the server only.
+- [x] Pi 1.9.0 on the Mac and the personal server account (2026-12-10); `pi-orchestrator` 2.0.0 on
+      the server too.
+- [ ] Sent to the same Rex session (`/tmp/enrich-brief-7.md`): Pi 1.9.0 for that area and its
+      server account, and the Antigravity plugin's lean mode off there. Check that it landed.
+- [x] Antigravity plugin kept inside Google's terms (section 6) on the Mac: lean agent mode is off,
+      no `AGY_*` variable is set, and it is not installed on the server. Lean mode stays off.
 - [x] Removed from `pi-orchestrator` what the plugin replaces: the `spawn-session` skill and
       `bin/wait-session` with its Lua. The `shell` agent stays, for background commands.
 
