@@ -341,6 +341,11 @@ Layers:
   - drop the launch-retry rule (send single launches through `fan-out.js`, which retries);
   - drop the close-tabs rule once `rex/close-finished.lua` exists;
   - say each thing once: the rules do not repeat what the `subsession` tool text already says.
+  - a quiet background command wakes the orchestrator for nothing: after 60 s without output
+    pi-subagents sends "shell needs attention", which costs a full turn (seen 2026-12-10 on a
+    wait loop). Turn that notice off for `shell` runs (`control` in the call or in
+    `subagents` settings; default `needsAttentionAfterMs: 60000` in
+    `src/runs/shared/subagent-control.ts:19`), and say so in the rules example.
 - [ ] `pi-rex-subsession` 0.3.0, managed like a subagent:
   - the default call starts one; `status`, `steer`, `stop` replace `list`, `send`, `close`;
   - the wake message says how long it ran;
