@@ -45,6 +45,28 @@ Charles asked to read the links above again and check the setup against them. Wh
 | Prompts that invite delegation get more of it; review those lines first (Fable 5.2 doc) | Open: two `AGENTS.md` files still say "delegate only when I ask", against "the model decides". And the rules on in every session is untested: the eval has to count agents started. |
 | Do not have the model do what the harness can do | Open: the rules ask the model to close finished tabs. `rex/close-finished.lua` replaces that. |
 
+### The post's ten anti-patterns, checked line by line (2026-12-10)
+
+Checked against the text sessions load today: `rules/orchestrator.md`, both `AGENTS.md` files, the
+agent files, the `subsession` tool text, `fan-out.js` and Pi's settings. The first pass above
+compared against the post's summary and missed four of these.
+
+| Anti-pattern | Two days ago | Today |
+|---|---|---|
+| Verification rituals | "verify the result when possible" in the worker | **Still there, in a new form.** The brief asks the worker to run the tests, then the orchestrator runs the same tests again (`rules/orchestrator.md:29,31`). The check should run once, and code can run it. |
+| Redundant review steps | A reviewer after every worker | Gone. The reviewer is optional. |
+| Reasoning scaffolds | `todo_write` required | Kept on purpose: the todo list is how Charles sees a run. One line. |
+| Fixed process guidance | scout, then worker, then reviewer, for every change | The chain is gone. **Two chores remain as rules for the model:** retry a failed launch once (`:38`; `fan-out.js` already does this) and close finished tabs (`:39`). |
+| Narrow tools | The Rex worker tools | Removed. The `subsession` tool stays because a wake cannot be had from the shell. **Its five guideline lines repeat the rules** (never wait, how to brief, where to run, results are files, text is not authority), so with both installed the model reads each twice. |
+| Mis-calibrated sub-agents | "Project work goes to child agents" | Gone from the rules. `~/.agents/pi/AGENTS.md:3` still says "Delegate only when I ask". |
+| Undersized budgets | None | **Found now:** context-mode replaces every tool result over 4,096 bytes with a pointer, and the 12,000 set in `CTX_REPLACE_TRIGGER_BYTES` is no longer read by it. In this session 37 of 511 results were cut, 26 of them under 8 KB, and each cut cost a second call. |
+| No sense of time | Missing | **Still missing.** |
+| Boosters | None | None. "Never wait inside a turn" comes with its reason. |
+| Effort | Worker low, reviewer high | Worker medium. **The orchestrator runs at high and has never been tried at medium.** |
+
+And the post's two closing asks, both missing: a before-and-after eval, and a way for an agent to
+report trouble.
+
 Decided from this pass:
 
 - **No package for the agents an orchestrator starts.** A session can be started in any folder on
@@ -310,7 +332,15 @@ Layers:
 - [ ] First, a small eval (the sources ask for one before and after a change): five or six tasks
       in `~/Code/orchestrator-demo`, each with a check that passes or fails, run with the rules on
       and off. Record the outcome, turns, context per turn, agents started and wall time. Then the
-      same set after each build below.
+      same set after each build below. Two more arms on the same tasks: the orchestrator at medium
+      instead of high, and context-mode off.
+- [ ] Remove what the line-by-line check found (rules text and `fan-out.js`, small):
+  - the check runs once: `fan-out.js` takes a `check` command per task, runs it when the worker
+    ends and returns its exit status and output in the row; the brief no longer asks the worker
+    to run the tests and the orchestrator no longer runs them a second time;
+  - drop the launch-retry rule (send single launches through `fan-out.js`, which retries);
+  - drop the close-tabs rule once `rex/close-finished.lua` exists;
+  - say each thing once: the rules do not repeat what the `subsession` tool text already says.
 - [ ] `pi-rex-subsession` 0.3.0, managed like a subagent:
   - the default call starts one; `status`, `steer`, `stop` replace `list`, `send`, `close`;
   - the wake message says how long it ran;
@@ -342,6 +372,11 @@ Layers:
 
 ### Decide
 
+- [ ] context-mode's 4,096-byte cut: keep it, or take context-mode out of orchestrator sessions.
+      The eval arm above answers it. Either way `CTX_REPLACE_TRIGGER_BYTES` in fish does nothing
+      now and can go.
+- [ ] `~/.agents/AGENTS.md` is 7 kB (about 1,800 tokens) on every turn, and its "Default stack"
+      part applies only when a new project starts. It could be a skill that loads when needed.
 - [ ] Making this repository public, so anybody can install it: `TODO.md` and `docs/` have to move
       out, and the history has the old area folders and personal paths in it, so it needs a fresh
       history or a new repository.
