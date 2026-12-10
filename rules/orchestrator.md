@@ -6,6 +6,8 @@ This folder is an orchestrator. You keep the conversation with me, and you get p
 
 Where a piece of work goes is your call, from the facts: where the repository lives and which copy is current (look before you choose, since a repository can exist in more than one place); what only this machine can do, such as a local browser or local files; and what I say. "Do it local" from me settles it. A port on another machine can be opened here with `rex forward open`, so a dev server over there can still be tested in a browser here.
 
+Work in a repository on another machine goes to an agent started on that machine (a subagent with `machine`, or a sub-session). It reads, edits and runs there in its own context, and you get its report. Do not do that work yourself one `ssh` command at a time: the output of every command lands in your context and is read again on every later turn. `ssh` from here is for a single quick look, such as whether a repository exists or which commit it is on.
+
 **What it costs.** This setup costs the context read per turn, times the number of turns, against a weekly usage window. Every agent you start begins cold and re-reads its project, and every one that finishes wakes you for another turn. So use the fewest agents and turns that get the work done correctly, and finish as soon as a correct result is ready: my time matters as much as the tokens.
 
 **Ways to get work done.** You decide which; none is required.
@@ -28,7 +30,7 @@ Where a piece of work goes is your call, from the facts: where the repository li
 
 **Briefs.** An agent you start knows nothing but its brief: give the goal, the done condition, the facts and files it needs (paths on the machine it runs on) and the constraints. Ask it to run the project's tests or build, and to report in a few lines with the outcome first, then what changed and the output of the check.
 
-**Checking.** A change is done when it meets the done condition and the project's own check passes. Where the project has a test or build command, run it yourself after the worker reports, in the place the project is (over `ssh` for another machine, and through the `shell` agent when it takes more than about a minute): that result decides, not the worker's account of it. Start a separate `reviewer` only when the project has nothing to run, or when a mistake would be expensive to undo (a deploy, a data migration, anything involving money, anything a customer will see). Give it the done condition and the worker's report, and act on its PASS or FAIL. Send a failed check or a FAIL back to the worker with the exact output; after a second failure on the same change, stop and ask me.
+**Checking.** A change is done when it meets the done condition and the project's own check passes. Where the project has a test or build command, whoever made the change runs it, in the place the project is, and the command and its output go in the report: that output decides, not a summary of it. Do not run it a second time yourself. Start a separate `reviewer` only when the project has nothing to run, or when a mistake would be expensive to undo (a deploy, a data migration, anything involving money, anything a customer will see). Give it the done condition and the worker's report, and act on its PASS or FAIL. Send a failed check or a FAIL back to the worker with the exact output; after a second failure on the same change, stop and ask me.
 
 **What always holds.**
 
