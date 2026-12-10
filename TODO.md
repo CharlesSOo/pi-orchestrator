@@ -98,6 +98,15 @@ the numbers under that area's own agent directory):
 - [x] Its orchestrator prompt rewritten along the same lines, approval rules kept word for word.
 - Changed outside that workspace, with backups beside each file: `~/.config/fish/config.fish` and
   `~/.config/rex/init.lua`.
+- [x] Round 2 (2026-12-10): adopted this package on the Mac and the `el` server account; a fresh
+      orchestrator session went from about 54.6k to 24.9k fixed tokens per turn (162 skills listed
+      down to 26); research is searched on demand through a new search skill.
+- [x] Round 3 (2026-12-10): skills come from the company's Pi packages, unpinned, instead of 129
+      symlinks; 42 company checkouts moved from `~/Code/enrichlayer` into the Enrich Layer folder;
+      children on the `el` server account list 35 skills instead of 131; old CLI releases cleared
+      (14 GB to 9.3 GB, about 7 GB more once old sessions end); a stale shim that had made 18 of 50
+      CLI updates fail was removed. The three reports are in `/tmp` (`enrich-setup-report-*.md`);
+      copy them into that area if they should be kept.
 
 ## Decided against, with the reason
 
@@ -132,8 +141,22 @@ the numbers under that area's own agent directory):
 - [ ] Local mode: an `orchestrator.json` with no `ssh` means the projects are on this machine.
 - [ ] Try it on a real run: a slow command and a Rex session running, a question asked meanwhile,
       both wakes arriving. Also watch the orchestrator keep its steps on the todo list.
-- [ ] Read `/tmp/enrich-setup-report-3.md` when the Rex session `enrich-own-pi-setup` finishes, then
-      move the personal-side copies of that area's session logs to the Trash.
+- [ ] Decide: company CLIs on PATH only inside the Enrich Layer folder. It worked through
+      `PNPM_HOME`, but the company's background updater hardcodes `~/Library/pnpm` and would put
+      them back, so it was reverted. Either a change in the Tools repo (an MR), or leave them global.
+- [ ] Close the Pi sessions in the Enrich Layer folder that still run on the old config (two on
+      GRO-1491, one "v3 api or mcp", plus `enrich-own-pi-setup` and `orchestra-harness-audit`), run
+      that area's session import once more, then move the personal-side copies of its session logs
+      (728 MB) to the Trash.
+- [ ] Find out why the Rex session `api-playbook-slowness`, started after the fish hook, still used
+      the old Pi config.
+- [ ] Five company checkouts left in `~/Code/enrichlayer` because the Enrich Layer folder already has
+      a copy and these hold work: the lander (18 unpushed commits), `company-pages-pipeline` (64
+      changed files, 2 unpushed commits, 6 worktrees), `plausible` (21 changed files), `tools` (7),
+      `customer-support` (3). Push or carry the work over, then delete them. Also undecided there:
+      11 repositories from the GitHub organisation and a few non-git folders.
+- [ ] The two MCP servers `thoughtlog` and `enrichlayer-v3` are switched off; both need a fix on the
+      server side before they can connect.
 - [ ] After 08:00 UTC (server Claude limit resets): run one worker and one reviewer on `allthings`,
       and one scout from the Enrich Layer orchestrator.
 - [ ] When that passes: delete `~/Code/pi-rex-workers` on the Mac and close the two Rex sessions
