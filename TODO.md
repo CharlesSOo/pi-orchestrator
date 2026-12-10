@@ -451,7 +451,14 @@ Layers:
       Tested: project packages load only in the exact folder Pi starts in, not in subfolders, so a
       checkout that needs them gets its own one-line `.pi/settings.json`. Cost: personal global
       packages load in Enrich Layer sessions too. Order: thin the global config, then the Enrich
-      Layer session moves its side.
+      Layer session moves its side. The brief for that side is `/tmp/enrich-brief-10.md` (written,
+      not sent; its report goes to `/tmp/enrich-setup-report-5.md`).
+- [x] The boundary extension is removed from the global config (2026-12-10, `agents_dots`
+      `6f29fcc`, pulled on the server; copy in Trash `config-cleanup-20261210`). Charles's call: it
+      blocked ordinary commands by text match, including reading its own file. What it did and
+      nothing does now: blocked company paths, CLIs and MCP tools in personal sessions; blocked a
+      subagent call naming the other account's server; added skill folders inside the company
+      area. Sessions already open keep it until `/reload`.
 - [ ] `~/.agents/pi/AGENTS.md` (0.7 kB) still says "Delegate only when I ask" and names the removed
       `spawn-session` skill; `~/.agents/claude/CLAUDE.md:12` cites a rule that no longer exists.
 - [ ] Making this repository public, so anybody can install it: `TODO.md` and `docs/` have to move
