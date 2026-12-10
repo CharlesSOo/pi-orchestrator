@@ -438,8 +438,22 @@ Layers:
 - [ ] context-mode's 4,096-byte cut: keep it, or take context-mode out of orchestrator sessions.
       The eval arm above answers it. Either way `CTX_REPLACE_TRIGGER_BYTES` in fish does nothing
       now and can go.
-- [ ] `~/.agents/AGENTS.md` is 7 kB (about 1,800 tokens) on every turn, and its "Default stack"
-      part applies only when a new project starts. It could be a skill that loads when needed.
+- [x] `~/.agents/AGENTS.md` cut by Charles from 7.1 kB to 1.7 kB (2026-12-10, `agents_dots`
+      `bb99257`): only "Global rules" and "Communication" remain. Gone with it, and now written
+      nowhere: the work-vs-personal identity rule (the `el-boundary` extension and the global git
+      identity still enforce their parts), the default stack, "nothing on the server is public by
+      default", and `curl_chrome` for websites. Not yet pulled on the server.
+- [ ] **One Pi config, Enrich Layer as packages** (direction from Charles, 2026-12-10). One global
+      `~/.pi/agent`, kept thin. The Enrich Layer skills packages and MCP config are installed with
+      `pi install -l` in its orchestrator folder; its instructions go in an `AGENTS.md` at the top
+      of its area (context files apply to every folder below without an install); its CLIs stay
+      limited by PATH. The separate Enrich Layer Pi config and the hook that selects it go away.
+      Tested: project packages load only in the exact folder Pi starts in, not in subfolders, so a
+      checkout that needs them gets its own one-line `.pi/settings.json`. Cost: personal global
+      packages load in Enrich Layer sessions too. Order: thin the global config, then the Enrich
+      Layer session moves its side.
+- [ ] `~/.agents/pi/AGENTS.md` (0.7 kB) still says "Delegate only when I ask" and names the removed
+      `spawn-session` skill; `~/.agents/claude/CLAUDE.md:12` cites a rule that no longer exists.
 - [ ] Making this repository public, so anybody can install it: `TODO.md` and `docs/` have to move
       out, and the history has the old area folders and personal paths in it, so it needs a fresh
       history or a new repository.
