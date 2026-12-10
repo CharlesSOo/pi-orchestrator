@@ -1,107 +1,126 @@
 # pi-orchestrator
 
-A Pi package that turns a folder into an orchestrator: a Pi session you talk to, which gets project
-work done itself, through subagents, or through sub-sessions, and stays free to talk while they
-work.
+Makes a [Pi](https://pi.dev) session an orchestrator: you talk to it, it gets the work done itself,
+through subagents or through sub-sessions, and it stays free to talk while they work.
 
-It needs [pi-subagents](https://github.com/nicobailon/pi-subagents) and Rex. Sub-sessions come from
-[pi-rex-subsession](https://github.com/CharlesSOo/pi-rex-subsession), which this package depends on
-and switches on in orchestrator folders only.
+It needs [pi-subagents](https://github.com/nicobailon/pi-subagents) and
+[Rex](https://www.superlogical.com/rex). It brings
+[pi-rex-subsession](https://github.com/CharlesSOo/pi-rex-subsession) with it.
 
-## What it does
-
-A Pi started in an orchestrator folder gets these rules in its system prompt, and the `subsession`
-tool. The rules give it facts and leave the decisions to it:
-
-- **Places.** Where work can happen (this machine, each server) and where their projects are. It
-  chooses from where the repository lives, what only this machine can do, and what you say.
-- **Ways to get work done.** Do it itself; a subagent, narrow, whose result comes back; or a
-  sub-session, a full Pi in its own Rex session that you can open and watch. None is required.
-- **Stay answerable.** It never waits inside a turn. Anything slow runs as a child or a background
-  command, and it is woken when that finishes.
-- **Checking.** It runs the project's own test or build command itself after a worker reports; a
-  separate `reviewer` is for projects with nothing to run and for changes expensive to undo.
-- **Results live in files**, not in its context.
-
-With the `todo_write` tool installed, it keeps the run's steps on the todo list.
+> **Read this first.** This README describes the package as it is meant to be. What is not built
+> yet is listed under [Status](#status).
 
 ## Install
-
-Install it for the user, on every machine where an orchestrator or its subagents run. A subagent
-resolves its agent on the machine it runs on, so a server needs the package for the reviewer.
 
 ```sh
 pi install git:github.com/CharlesSOo/pi-orchestrator
 ```
 
-Then add to `subagents` in the settings of each of those machines:
+That is all. There is no config file and no special folder: the Pi you start is an orchestrator.
+The agents it starts are not. Inside a subagent or a sub-session the package adds no rules and no
+tool, so work is not handed on a second time.
+
+Install it on every machine where subagents run as well: a subagent looks up its agent on the
+machine it runs on, and the reviewer comes from this package.
+
+## What you get
+
+| | |
+|---|---|
+| Rules | A section in the system prompt that says how an orchestrator works. See below. |
+| Sub-sessions | The `subsession` tool, from pi-rex-subsession: a full Pi in its own Rex session, managed like a subagent. |
+| `reviewer` agent | May run checks, edits nothing, answers PASS or FAIL. |
+| `shell` agent | Runs a command in the background and wakes the session with its output and exit status. |
+| `fan-out` workflow | Several subagents at once: 3 at a time, one retry on a launch that failed for a passing reason, a row per task. |
+| Scripts | `bin/usage-report` (tokens per session folder) and `bin/close-child-tabs` (idle tabs that finished subagents leave). |
+
+## The rules
+
+They give the model facts and leave the decisions to it. Nothing is mandatory: no scout before a
+worker, no reviewer after one, no rule that work happens on a server.
+
+- **Places.** The machines work can run on, and where their projects are. The model picks one from
+  where the repository lives and is current, what only this machine can do (a local browser, local
+  files), and what you say. "Do it local" from you settles it.
+- **What it costs.** Context read per turn, times the number of turns. Every agent starts cold and
+  every one that finishes wakes the orchestrator, so it uses the fewest agents and turns that get
+  the work done correctly.
+- **Ways to get work done.** Itself, for questions and anything a few commands settle. A subagent,
+  for a narrow job whose result comes back. A sub-session, for work big enough to deserve its own
+  session or that you want to watch.
+- **Stay answerable.** A message you type reaches the model only between tool calls, so it never
+  waits inside a turn. Anything slow runs as an agent or as a background command, and it is woken
+  when that ends.
+- **Briefs.** An agent knows only its brief: goal, done condition, facts and files, constraints.
+- **Checking.** It runs the project's own test or build command itself after a worker reports, and
+  that result decides. A separate `reviewer` is for projects with nothing to run and for changes
+  that are expensive to undo.
+- **Results are files.** A subagent's reply and a sub-session's report are saved under the
+  orchestrator's session folder. It gets the path and opens the file when it needs the detail.
+
+With a `todo_write` tool installed, it also keeps the run's steps on the todo list.
+
+The text is `rules/orchestrator.md`.
+
+## Places
+
+Places are not configured here. The orchestrator is told about this machine and about every machine
+pi-subagents already knows, from `subagents.machines` in Pi's settings:
 
 ```json
-"machines": { "allthings": { "rex": { "ssh": "allthings-dev" }, "cwd": "/home/charles/Code" } },
-"agentOverrides": {
-  "worker":   { "model": "claude-bridge/claude-opus-5-5", "thinking": "medium", "acceptanceRole": false },
-  "reviewer": { "model": "claude-bridge/claude-opus-5-5", "thinking": "high" },
-  "scout":    { "model": "claude-bridge/claude-sonnet-5-5", "thinking": "low" }
-}
-```
-
-`acceptanceRole: false` matters: without it pi-subagents marks every async worker run "independent
-review required", which asks for the reviewer this package makes optional. Set `compaction` for
-1M-context models as well, or sessions grow to the full window before they compact:
-
-```json
-"compaction": { "modelOverrides": { "claude-bridge/claude-opus-5-5": { "reserveTokens": 800000 } } }
-```
-
-## Make a folder an orchestrator
-
-Put two files in it and start Pi there.
-
-`orchestrator.json`, the places work can happen:
-
-```json
-{
-  "places": {
-    "local": { "root": "/Users/me/code", "note": "Has the browser for visual checks" },
-    "allthings": { "root": "/home/charles/Code", "ssh": "allthings-dev" }
+"subagents": {
+  "machines": {
+    "box": { "rex": { "ssh": "box-dev" }, "cwd": "/home/me/code" }
   }
 }
 ```
 
-- A key is the name the orchestrator passes as `machine`: a pi-subagents machine and Rex host
-  label. `local` is this machine.
-- `root`: the folder that holds the projects there.
-- `ssh`: the ssh host for quick commands the orchestrator runs there itself. Not for `local`.
-- `note`: anything else that bears on choosing the place, in a sentence.
+Name each machine after its Rex host label (`rex hosts`), so one name works for a subagent's
+`machine` and a sub-session's `machine`. With no machines set, everything runs on this machine.
 
-`AGENTS.md`, who this orchestrator is and what it must never do. Nothing about how work gets done;
-that comes from the package:
+## Settings worth having
 
-```markdown
-# Front desk for client work
+In `subagents` in Pi's settings, on each machine:
 
-- Keep each client's work, files and credentials apart from other clients.
-- Anything a client's customers will see needs my OK first, every time.
+```json
+"agentOverrides": {
+  "worker":   { "thinking": "medium", "acceptanceRole": false },
+  "reviewer": { "thinking": "high" },
+  "scout":    { "thinking": "low" }
+}
 ```
 
-Folders without an `orchestrator.json` are unaffected, apart from the agents below.
+`acceptanceRole: false` matters: without it pi-subagents marks every async worker run "independent
+review required", which asks for the reviewer these rules make optional. Give each role a `model`
+there too if it should differ from the session's.
 
-An orchestrator rarely needs every skill installed for its area, and each one costs tokens on every
-turn. To list only some, set `skills` in the folder's `.pi/settings.json` to `"!*"` followed by one
-`"+skills/<name>"` per skill to keep (this form filters skill folders Pi discovers; a packaged
-skill is filtered on its package entry instead).
+For models with a 1M context, set compaction, or sessions grow to the full window before they
+compact and every turn reads all of it:
+
+```json
+"compaction": { "modelOverrides": { "<provider>/<model>": { "reserveTokens": 800000 } } }
+```
+
+## Your own instructions
+
+The package says how work gets done. Who this orchestrator is and what it must never do belong in
+your `AGENTS.md`, along with any fact about your machines that bears on where work goes:
+
+```markdown
+- The laptop has the browser; anything visual is checked there.
+- Anything a customer will see needs my OK first, every time.
+```
 
 ## What is in the package
 
 ```
-extensions/orchestrator.ts   in an orchestrator folder: adds the rules, switches on sub-sessions
+extensions/orchestrator.ts   adds the rules to the system prompt
 extensions/rex-session.ts    sets REX_SESSION, which machine: "local" subagents need
-rules/orchestrator.md        the rules text; {{placeholders}} are filled from orchestrator.json
-src/rules.ts                 config parsing and rendering (tests/rules.test.ts)
-agents/reviewer.md           the reviewer: may run checks with bash, edits nothing, answers PASS or FAIL
-agents/shell.md              runs a command in the background and wakes the session with the result
-workflows/fan-out.js         several subagents at once: 3 at a time, one retry on a transient launch
-                             failure, a row per task, long replies cut short
+rules/orchestrator.md        the rules text
+src/rules.ts                 rendering the rules (tests/rules.test.ts)
+agents/reviewer.md           the reviewer
+agents/shell.md              the background command runner
+workflows/fan-out.js         several subagents at once
 bin/close-child-tabs         closes the idle tabs finished subagents leave open
 bin/usage-report             token use per session folder, here or on another machine
 ```
@@ -109,12 +128,31 @@ bin/usage-report             token use per session folder, here or on another ma
 ## Measuring
 
 ```sh
-bin/usage-report 7                  # this machine, last 7 days
-bin/usage-report 7 allthings-dev    # another machine
+bin/usage-report 7             # this machine, last 7 days
+bin/usage-report 7 box-dev     # another machine, by ssh host
 ```
 
-`ctx/turn` times `turns` is what uses up the weekly window. `docs/baseline-2026-12-09.md` has the
-numbers from before these rules.
+`ctx/turn` times `turns` is what uses up a usage window.
+
+## Status
+
+Version 2.0.0. Built and tried on one machine: the rules, the three ways to get work done chosen by
+the model, a sub-session started and followed while the orchestrator answered something else, the
+reviewer, the `shell` agent, fan-out.
+
+Not built yet:
+
+- **No config file, no special folder.** Today the rules and the tool are added only in a folder
+  that has an `orchestrator.json`, and that file lists the places. It goes away: the package is on
+  wherever it is installed, off inside the agents it starts, and reads places from pi-subagents'
+  machines.
+- **One copy of the sub-session plugin.** Installing pi-rex-subsession next to this package would
+  register its tool twice. The package will load it the way Pi's package docs describe for a
+  package that depends on another, and the plugin will ignore a second copy of itself.
+- **Another machine.** Subagents and sub-sessions on a server have not been tried with this
+  version.
+- **Public.** The repository is private, and it holds working notes (`TODO.md`, `docs/`) that are
+  not part of the package.
 
 ## Develop
 

@@ -9,6 +9,24 @@ Sources: [Unhobbling agent harnesses](https://claude.dev/blog/unhobbling-agent-h
 the Opus 5, Opus 5.5 and Fable 5.2 prompting docs, and the claude-api skill's audits run in Pi
 (`docs/audits/`).
 
+## Review, 2026-12-10: what was asked for, and where it stands
+
+The two READMEs (this package and `pi-rex-subsession`) now describe the target. Each has a Status
+section listing what is not built. Nothing below "Build next" starts until Charles has read them.
+
+| Asked for | Where it stands |
+|---|---|
+| Less time and fewer tokens per task | Settings and rules done: compaction at about 200k, one worker per change, no required scout or reviewer. Not measured again yet (2026-12-16). |
+| An orchestrator you can always talk to | Done, tried on the Mac: it never waits in a turn and is woken when work ends. |
+| Results as files, not text in the window | Done on the Mac for subagents and sub-sessions. The copy from another machine is untried. |
+| The model decides where work runs and how | Rules done (2.0.0). Two `AGENTS.md` files still say "delegate only when I ask" (see Build next). |
+| Installable by anybody, no "only in this folder" | **Not yet.** The READMEs say it; the code still switches on only in a folder with an `orchestrator.json`. This repository is private and holds working notes. |
+| Sub-sessions managed like subagents | **Partly.** Start, wake, report, follow-up and close work. The action names differ from `subagent`, there is no status for one sub-session, and a row shows no model or activity. |
+| The orchestrator package requires the sub-session plugin, which also works alone | Done. Installing both side by side would register the tool twice. |
+| Works on the server | Untried: the server's Claude limit is out until 08:00 UTC. |
+| Enrich Layer kept apart, with its own config | Done. One brief still out (`/tmp/enrich-brief-7.md`). |
+| Only Pi and Rex | Done: Herdr and the Rex worker tools are gone. |
+
 ## What was wrong
 
 - **Context never reset.** Pi compacts when free context drops below `compaction.reserveTokens`
@@ -138,6 +156,17 @@ the numbers under that area's own agent directory):
   - `~/Code/enrichlayer` moved to the Trash.
 - The four round reports are in `/tmp`; copy them into that area if they should be kept.
 
+Later on 2026-12-10:
+
+- [x] The orchestrator in the Enrich Layer folder is on 2.0.0 (done by its Rex session,
+      2026-12-10). It flagged two lines it left alone: the area's `AGENTS.md` still says "Delegate
+      only when I ask or the folder's AGENTS.md says so", and the orchestrator folder's `AGENTS.md`
+      still describes projects as living on the server only.
+- [x] Pi 1.9.0 on the Mac and the personal server account (2026-12-10); `pi-orchestrator` 2.0.0 on
+      the server too.
+- [x] Antigravity plugin kept inside Google's terms (section 6) on the Mac: lean agent mode is off,
+      no `AGY_*` variable is set, and it is not installed on the server. Lean mode stays off.
+
 ## Decided against, with the reason
 
 - **A clock extension** (elapsed time on every message). The orchestrator ends its turn after it
@@ -234,46 +263,75 @@ Layers:
 - [x] 0.2.1: a second live run (the installed copy, two sub-sessions at once, `list`, one that
       wrote no report, close) found that a start in a missing folder succeeded and ran elsewhere.
       Fixed and re-run: it now fails with an error and leaves no session.
-- [x] 0.2.2: only in the orchestrator. The plugin is installed per folder (`pi install -l` in the
+- [x] 0.2.2 (superseded by the target: no "only in this folder"): the plugin is installed per folder (`pi install -l` in the
       orchestrator folder), not for the user, and it switches itself off inside a sub-session, so
       sub-sessions cannot start their own. Checked both. It is no longer installed for the user on
       this Mac.
-- [ ] 2. The tracker itself, which is what this plugin is for: a status view of the orchestrator's
-      Rex sessions. Today a row shows state and time. Next: the model, and what the sub-session is
-      doing now. Pi only reports its state to Rex, so the rest has to come from the sub-session's
-      screen (read with Lua) or from a small status file it keeps.
-- [ ] 4. Try it on `allthings` after the server's Claude limit resets.
+- Layers 2 (the tracker row) and 4 (the server) are under Left now.
 - [x] One install (2026-12-10): `pi-orchestrator` 2.0.0 depends on this plugin and switches it on
       itself, only in a folder with an `orchestrator.json`. Checked with the installed copy: an
       orchestrator folder has the rules and the tool, a plain folder has neither.
-- [x] The orchestrator in the Enrich Layer folder is on 2.0.0 (done by its Rex session,
-      2026-12-10). It flagged two lines it left alone: the area's `AGENTS.md` still says "Delegate
-      only when I ask or the folder's AGENTS.md says so", and the orchestrator folder's `AGENTS.md`
-      still describes projects as living on the server only.
-- [x] Pi 1.9.0 on the Mac and the personal server account (2026-12-10); `pi-orchestrator` 2.0.0 on
-      the server too.
-- [ ] Sent to the same Rex session (`/tmp/enrich-brief-7.md`): Pi 1.9.0 for that area and its
-      server account, and the Antigravity plugin's lean mode off there. Check that it landed.
-- [x] Antigravity plugin kept inside Google's terms (section 6) on the Mac: lean agent mode is off,
-      no `AGY_*` variable is set, and it is not installed on the server. Lean mode stays off.
 - [x] Removed from `pi-orchestrator` what the plugin replaces: the `spawn-session` skill and
       `bin/wait-session` with its Lua. The `shell` agent stays, for background commands.
 
 ## Left
 
-- [ ] Empty the Trash folder `enrichlayer-code-20261210` (8.9 GB, the old `~/Code/enrichlayer`) once
-      nothing in it is needed. No unpushed commit would be lost: all of them are also on the server.
-      What exists only there is uncommitted work: `company-pages-pipeline` (42 changed, 22 new files),
-      `content-factory` (31 and 11), `plausible` (21), `charles-mono-repo` (11), `tools` (7),
-      `mesh-llm` (6), `plugins-workspace` (3), one stash in the lander, two non-git folders, a few
-      notes and specs, and an `env` secrets file. The full list is in that area's round 4 backup,
-      `c-only-here.txt`.
+### Build next (the READMEs are the target)
+
+- [ ] `pi-rex-subsession` 0.3.0, managed like a subagent:
+  - the default call starts one; `status`, `steer`, `resume`, `stop` replace `list`, `send`, `close`;
+  - `status` with an id: its model and the last lines of its screen;
+  - the row also shows the model and what it is doing now (read the screen with Lua first; a
+    status file only if that proves unreliable);
+  - a second copy of the plugin in one Pi does nothing.
+- [ ] `pi-orchestrator` 3.0.0, no folder and no config file:
+  - remove `orchestrator.json` and the check for it; the rules are on wherever the package is
+    installed;
+  - off inside the agents it starts: a subagent child (`PI_SUBAGENT_CHILD=1`; background children
+    load the parent's extensions) and a sub-session (`PI_SUBSESSION_ID`);
+  - places come from `pi.getSettings()`: this machine plus `subagents.machines` (name, ssh host,
+    project folder);
+  - load the plugin through its `node_modules` path in `pi.extensions`, as Pi's `packages.md` says
+    for a package that depends on another, instead of importing and calling it.
+- [ ] After those: remove "Delegate only when I ask…" from `~/.agents/pi/AGENTS.md` and the same
+      line in the Enrich Layer area's `AGENTS.md` (through its Rex session), and delete that
+      orchestrator folder's `orchestrator.json`. Cost to know: the rules are about 1,300 tokens on
+      every turn of every session started by hand.
+- [ ] Candidate: when pi-subagents is installed, also publish sub-sessions to its fleet view
+      (`pi-subagents/external-runs`: display only, with `currentAction`, `preview`, `reportPath`),
+      so subagents and sub-sessions show in one list. The plugin stays independent.
 - [ ] `rex/close-finished.lua` in place of `bin/close-child-tabs`: closes child tabs whose Pi is done
       or idle and leaves working and blocked ones, so it is safe to run at any time.
-- [ ] Try it on a real run: a slow command and a Rex session running, a question asked meanwhile,
-      both wakes arriving. Also watch the orchestrator keep its steps on the todo list.
 - [ ] Help the orchestrator decide where work goes: a way to ask each place whether it has a
       repository and how current its copy is.
+
+### Decide
+
+- [ ] `steer` and `resume` as two names for "type into the session" (matches `subagent`), or one.
+- [ ] Making this repository public, so anybody can install it: `TODO.md` and `docs/` have to move
+      out, and the history has the old area folders and personal paths in it, so it needs a fresh
+      history or a new repository.
+- [ ] Decide, low priority: the client project folder on the server holds the key that sends email
+      to the client's customers, so an agent working there could send by mistake; only an instruction
+      tells it not to. Fine to leave while no agent works in that folder.
+
+### Check on the server (after 08:00 UTC, when its Claude limit resets)
+
+- [ ] After 08:00 UTC (server Claude limit resets): run one worker and one reviewer on `allthings`,
+      and one scout from the Enrich Layer orchestrator.
+- [ ] A sub-session on `allthings`, with the report copied back by `rex cp`.
+- [ ] Try it on a real run: a slow command and a Rex session running, a question asked meanwhile,
+      both wakes arriving. Also watch the orchestrator keep its steps on the todo list.
+- [ ] Retest the fan-out limit of 3 when the server is idle.
+- [ ] 2026-12-16: `bin/usage-report 7` here and with `allthings-dev`, against
+      `docs/baseline-2026-12-09.md`.
+
+### Clean up
+
+- [ ] Check that `/tmp/enrich-brief-7.md` landed: Pi 1.9.0 for the Enrich Layer area and its server
+      account, and the Antigravity plugin's lean mode off there.
+- [ ] When that passes: delete `~/Code/pi-rex-workers` on the Mac and close the two Rex sessions
+      `orchestra-harness-audit` and `enrich-own-pi-setup`.
 - [ ] Close the Pi sessions in the Enrich Layer folder that still run on the old config (two on
       GRO-1491, one "v3 api or mcp", plus `enrich-own-pi-setup` and `orchestra-harness-audit`), run
       that area's session import once more, then move the personal-side copies of its session logs
@@ -282,17 +340,14 @@ Layers:
       the old Pi config.
 - [ ] The two MCP servers `thoughtlog` and `enrichlayer-v3` are switched off; both need a fix on the
       server side before they can connect.
-- [ ] After 08:00 UTC (server Claude limit resets): run one worker and one reviewer on `allthings`,
-      and one scout from the Enrich Layer orchestrator.
-- [ ] When that passes: delete `~/Code/pi-rex-workers` on the Mac and close the two Rex sessions
-      `orchestra-harness-audit` and `enrich-own-pi-setup`.
-- [ ] Decide, low priority: the client project folder on the server holds the key that sends email
-      to the client's customers, so an agent working there could send by mistake; only an instruction
-      tells it not to. Fine to leave while no agent works in that folder.
 - [ ] Delete the `enterworld.smol.capital` hostname and its Access app in Cloudflare (the Herdr tunnel
       behind it is stopped).
 - [ ] `~/.agents/install.sh` would bring back three packages the live settings dropped (`ponytail`,
       `pi-plan-mode`, `rpiv-todo`). Fix the source list before running it.
-- [ ] 2026-12-16: `bin/usage-report 7` here and with `allthings-dev`, against
-      `docs/baseline-2026-12-09.md`.
-- [ ] Retest the fan-out limit of 3 when the server is idle.
+- [ ] Empty the Trash folder `enrichlayer-code-20261210` (8.9 GB, the old `~/Code/enrichlayer`) once
+      nothing in it is needed. No unpushed commit would be lost: all of them are also on the server.
+      What exists only there is uncommitted work: `company-pages-pipeline` (42 changed, 22 new files),
+      `content-factory` (31 and 11), `plausible` (21), `charles-mono-repo` (11), `tools` (7),
+      `mesh-llm` (6), `plugins-workspace` (3), one stash in the lander, two non-git folders, a few
+      notes and specs, and an `env` secrets file. The full list is in that area's round 4 backup,
+      `c-only-here.txt`.
