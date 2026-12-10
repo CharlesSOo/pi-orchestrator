@@ -27,6 +27,35 @@ section listing what is not built. Nothing below "Build next" starts until Charl
 | Enrich Layer kept apart, with its own config | Done. That area has no Antigravity plugin installed. |
 | Only Pi and Rex | Done: Herdr and the Rex worker tools are gone. |
 
+## Second pass against the sources, 2026-12-10
+
+Charles asked to read the links above again and check the setup against them. Where it stands:
+
+| The sources say | This setup |
+|---|---|
+| Give the goal, the reason and the done condition; do not prescribe steps (Unhobbling) | Holds. The rules are facts with reasons, and no chain of agents is required. |
+| Check finished work by running it; no review step in the middle (Unhobbling, the verification post) | Holds. The orchestrator runs the project's own check; the reviewer is optional. |
+| Set effort with the setting, not with emphasis words (Unhobbling) | Holds. Thinking level per role in settings; the rules have no emphasis words. |
+| Say what a subagent costs, when it is worth it and how to brief one; check the default subagent model (Fable 5.2 doc) | Holds. |
+| General tools and little structure; writers kept out of each other's files (the 1,000-agent post) | Holds: Rex, files, git worktrees. |
+| Parallel work has to earn its coordination cost; one workflow instead of a wake per step (dynamic workflows) | Holds. |
+| **Run evals before and after, and compare score and cost** (Unhobbling, last section) | **Gap.** Only token use is measured. No set of tasks with a pass or fail, so nothing shows that a rules paragraph earns its place, or what the rules do to how often agents get started. |
+| **Show elapsed time** to a lead that manages other agents (Opus 5.5 doc; the 1,000-agent run sent the lead time reminders) | **Gap.** The rules say time matters and nothing shows any. A clock on every turn stays decided against; the wake message is the place for it. |
+| **Give the agent a way to report problems with its task or environment** (Unhobbling, last section) | **Gap.** A report covers the work, not what got in the way. |
+| Prompts that invite delegation get more of it; review those lines first (Fable 5.2 doc) | Open: two `AGENTS.md` files still say "delegate only when I ask", against "the model decides". And the rules on in every session is untested: the eval has to count agents started. |
+| Do not have the model do what the harness can do | Open: the rules ask the model to close finished tabs. `rex/close-finished.lua` replaces that. |
+
+Decided from this pass:
+
+- **No package for the agents an orchestrator starts.** A session can be started in any folder on
+  any machine, so anything it needed installed there would be a way to fail. What it needs comes
+  from outside: the brief carries the report request, Rex reports its state, and an environment
+  variable set at start turns the orchestrator package off if it happens to be installed there.
+  One package, and how the session was started decides which side it is.
+- **`resume` is dropped from the sub-session tool, and so is `status` for one sub-session.** A
+  sub-session stays open, so there is nothing to resume; `steer` is the one way to type into it.
+  Its screen is `rex capture -s <id>`. Charles can reverse either.
+
 ## What was wrong
 
 - **Context never reset.** Pi compacts when free context drops below `compaction.reserveTokens`
@@ -278,9 +307,14 @@ Layers:
 
 ### Build next (the READMEs are the target)
 
+- [ ] First, a small eval (the sources ask for one before and after a change): five or six tasks
+      in `~/Code/orchestrator-demo`, each with a check that passes or fails, run with the rules on
+      and off. Record the outcome, turns, context per turn, agents started and wall time. Then the
+      same set after each build below.
 - [ ] `pi-rex-subsession` 0.3.0, managed like a subagent:
-  - the default call starts one; `status`, `steer`, `resume`, `stop` replace `list`, `send`, `close`;
-  - `status` with an id: its model and the last lines of its screen;
+  - the default call starts one; `status`, `steer`, `stop` replace `list`, `send`, `close`;
+  - the wake message says how long it ran;
+  - the report request also asks for anything about the brief or the machine that got in its way;
   - the row also shows the model and what it is doing now (read the screen with Lua first; a
     status file only if that proves unreliable);
   - a second copy of the plugin in one Pi does nothing.
@@ -292,7 +326,8 @@ Layers:
   - places come from `pi.getSettings()`: this machine plus `subagents.machines` (name, ssh host,
     project folder);
   - load the plugin through its `node_modules` path in `pi.extensions`, as Pi's `packages.md` says
-    for a package that depends on another, instead of importing and calling it.
+    for a package that depends on another, instead of importing and calling it;
+  - briefs ask for what got in the way, and the orchestrator passes that on to Charles.
 - [ ] After those: remove "Delegate only when I ask…" from `~/.agents/pi/AGENTS.md` and the same
       line in the Enrich Layer area's `AGENTS.md` (through its Rex session), and delete that
       orchestrator folder's `orchestrator.json`. Cost to know: the rules are about 1,300 tokens on
@@ -307,7 +342,6 @@ Layers:
 
 ### Decide
 
-- [ ] `steer` and `resume` as two names for "type into the session" (matches `subagent`), or one.
 - [ ] Making this repository public, so anybody can install it: `TODO.md` and `docs/` have to move
       out, and the history has the old area folders and personal paths in it, so it needs a fresh
       history or a new repository.

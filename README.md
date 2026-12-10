@@ -20,8 +20,11 @@ That is all. There is no config file and no special folder: the Pi you start is 
 The agents it starts are not. Inside a subagent or a sub-session the package adds no rules and no
 tool, so work is not handed on a second time.
 
-Install it on every machine where subagents run as well: a subagent looks up its agent on the
-machine it runs on, and the reviewer comes from this package.
+There is no second package for the agents it starts. A sub-session needs nothing installed where
+it runs: it is an ordinary Pi in an ordinary Rex session, and its brief tells it where to write its
+report. A subagent on another machine needs pi-subagents there, and this package for the
+`reviewer`, because a subagent looks up its agent on the machine it runs on. Installing the package
+on every machine is safe: how a session was started decides what it is, not where it runs.
 
 ## What you get
 
@@ -151,6 +154,12 @@ Not built yet:
   package that depends on another, and the plugin will ignore a second copy of itself.
 - **Another machine.** Subagents and sub-sessions on a server have not been tried with this
   version.
+- **A measured before and after.** Token use is measured (`bin/usage-report`). There is no set of
+  tasks with a pass or fail yet, so nothing shows what the rules change: the outcome, the turns,
+  or how often agents get started.
+- **Time and trouble.** The orchestrator is not told how long an agent ran, and briefs do not ask
+  an agent what got in its way.
+- **Closing finished tabs** is asked of the model today. A Rex script will do it.
 - **Public.** The repository is private, and it holds working notes (`TODO.md`, `docs/`) that are
   not part of the package.
 
