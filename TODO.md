@@ -192,6 +192,37 @@ Also found, not planned yet: Pi's `codemode` lets one script make several tool c
 turn, which would cut the turns an orchestrator spends on chores; and Pi's built-in tools can run
 against another machine over ssh (`docs/extensions.md`, "Remote Execution").
 
+## Sub-sessions: `pi-rex-subsession`, its own plugin
+
+Decided 2026-12-10. Repo: `github.com/CharlesSOo/pi-rex-subsession` (public).
+
+- **The main session is the orchestrator.** It stays usable while anything runs.
+- **Subagents are pi-subagents, unchanged.** The model decides when to use one.
+- **A sub-session is a full Pi in its own Rex session, for work**, on this Mac or a server. It is
+  its own plugin: its own tool, tracking, display and wake, on Rex and Pi's extension API, with no
+  pi-subagents underneath. (A first version built on pi-subagents was dropped: it gave the display
+  for free, but a finished child could not be resumed and it was not the plugin asked for.)
+- **In the main session it looks like a subagent**: a row per sub-session with its name, place and
+  state, kept up to date, and a message when it finishes, gets stuck or exits.
+- **Its result is a file.** The sub-session writes a report; Rex copies it to
+  `<main session's folder>/reports/<id>.md` on the Mac; the main session gets the path.
+- **Where it runs is the model's call**: where the repository lives and is current, what needs this
+  Mac (a local browser, local files), or what you say. Places should be able to answer "is this
+  repository here?".
+- **Split:** Pi does the tool, the display, the wake and the state; Rex does the session, the status
+  events, typing into it, and carrying the report file; the Rex side is Lua.
+
+Layers:
+
+- [ ] 1. `subsession` tool (start, send, list, close), a watcher per Rex host, the status line and
+      widget, the wake message, the report file. Local first.
+- [ ] 2. Placement help: a `where` action that asks each place whether it has a repository and how
+      current its copy is.
+- [ ] 3. Richer rows: the model and what it is doing now.
+- [ ] 4. Try it on `allthings` after the server's Claude limit resets.
+- [ ] Then remove what it replaces from `pi-orchestrator`: the `spawn-session` skill, `bin/wait-session`
+      and `rex/wait-session.lua`. The `shell` agent stays, for background commands.
+
 ## Left
 
 - [ ] Empty the Trash folder `enrichlayer-code-20261210` (8.9 GB, the old `~/Code/enrichlayer`) once
