@@ -127,6 +127,41 @@ the numbers under that area's own agent directory):
 - **Our own background tool in the extension** (spawn a process, `pi.sendMessage` when it exits).
   More code, and it loses its jobs on `/reload`; pi-subagents already keeps detached runs.
 
+## How Pi and Rex divide the work
+
+Decided 2026-12-10 after reading both doc sets. Pi does the thinking and the work; Rex is where things
+run and how they connect. Each side keeps to what its docs say it is built for.
+
+| Concern | Owner | With |
+|---|---|---|
+| The conversation, the rules, skills and agents | Pi | this package |
+| A child whose result comes back, and being woken when it ends | Pi | pi-subagents async runs |
+| Steps that depend on each other, fan-out | Pi | pi-subagents workflow scripts |
+| A background command that wakes the session when it exits | Pi | a command-runner agent (`runner.type: external-cli`) |
+| The list of steps you can watch | Pi | `todo_write` |
+| Sessions, tabs and panes on any machine, kept across disconnects and restarts | Rex | sessions; Session Restore restarts Pi with its session |
+| Seeing what every agent is doing without asking the orchestrator | Rex | Pi reports working, blocked, done, error or idle on its own (OSC 7501), and each child run too; Rex shows it on tabs and in the session picker |
+| Typing into a session and reading its screen | Rex | `rex send`, `rex capture` |
+| A long command you can watch, that outlives the connection | Rex | `rex run --wait` returns its exit status |
+| Files between machines | Rex | `rex cp` |
+| A port on another machine, such as a dev server opened in Chrome here | Rex | `rex forward open` |
+| Anything that reacts to what a session does | Rex | Lua: `rex.wait`, `rex.on`, `rex.stop` |
+| A quick command whose output the orchestrator reads | ssh | plain `ssh HOST …` |
+
+Two bridges join them. Pi to Rex exists already: Pi's status reports, children placed in Rex tabs,
+and `spawn-session`. Rex to Pi is the missing one: a Lua script that waits for a session to finish,
+run as a Pi background command, so that "the session finished" wakes the orchestrator.
+
+**Where work happens is the model's call, not a rule.** The orchestrator is given the places it can
+work (this Mac, each server, their project folders) and what bears on the choice: where the
+repository lives and which copy is current, what only this Mac can do (Chrome, local files), that a
+server job survives the laptop sleeping, that `rex forward` brings a server port here, and that the
+server has its own Claude limit. "Do it local" from you settles it.
+
+Also found, not planned yet: Pi's `codemode` lets one script make several tool calls in a single
+turn, which would cut the turns an orchestrator spends on chores; and Pi's built-in tools can run
+against another machine over ssh (`docs/extensions.md`, "Remote Execution").
+
 ## Left
 
 - [ ] Read `/tmp/enrich-setup-report-4.md` (Rex session `enrich-own-pi-setup`). It covers three
@@ -137,14 +172,20 @@ the numbers under that area's own agent directory):
       changes that exist nowhere else.
 - [ ] `agents/shell.md`: runs a command in the background and wakes the orchestrator with the result,
       so it never waits inside a turn.
-- [ ] `bin/wait-session LABEL [-S HOST]`: exits when that Rex session's Pi reports done, blocked or
-      error. Run through `shell`, a finished Rex session becomes a wake.
+- [ ] `rex/wait-session.lua`: exits when a Rex session's Pi reports done, blocked or error, or its
+      process ends; prints the state, its message and the last lines. Run through `shell`, a
+      finished Rex session becomes a wake.
+- [ ] `rex/close-finished.lua` in place of `bin/close-child-tabs`: closes child tabs whose Pi is done
+      or idle and leaves working and blocked ones, so it is safe to run at any time.
+- [ ] Rules: places as facts and the model chooses (no "local mode", no "work happens on the
+      server"); "stay answerable" (no sleep or poll loops, no `async: false`, no `bg_wait`); a slow
+      command runs in a Rex block with `rex run --wait` through `shell`; one paragraph on what Rex
+      is for.
+- [ ] `orchestrator.json` lists places instead of one machine; `work-locally` folds into the rules.
 - [ ] `spawn-session`: say how to be told when the session finishes (`wait-session` through `shell`).
-- [ ] Rules: add "stay answerable" (no sleep or poll loops, no `async: false`, no `bg_wait`; anything
-      over about a minute goes to a child or `shell`). A slow check runs through `shell`.
-- [ ] Local mode: an `orchestrator.json` with no `ssh` means the projects are on this machine.
 - [ ] Try it on a real run: a slow command and a Rex session running, a question asked meanwhile,
       both wakes arriving. Also watch the orchestrator keep its steps on the todo list.
+- [ ] Try `codemode` in the orchestrator and measure turns per task.
 - [ ] Close the Pi sessions in the Enrich Layer folder that still run on the old config (two on
       GRO-1491, one "v3 api or mcp", plus `enrich-own-pi-setup` and `orchestra-harness-audit`), run
       that area's session import once more, then move the personal-side copies of its session logs
