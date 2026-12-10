@@ -24,7 +24,7 @@ section listing what is not built. Nothing below "Build next" starts until Charl
 | Sub-sessions managed like subagents | **Partly.** Start, wake, report, follow-up and close work. The action names differ from `subagent`, there is no status for one sub-session, and a row shows no model or activity. |
 | The orchestrator package requires the sub-session plugin, which also works alone | Done. Installing both side by side would register the tool twice. |
 | Works on the server | Untried: the server's Claude limit is out until 08:00 UTC. |
-| Enrich Layer kept apart, with its own config | Done. One brief still out (`/tmp/enrich-brief-7.md`). |
+| Enrich Layer kept apart, with its own config | Done. That area has no Antigravity plugin installed. |
 | Only Pi and Rex | Done: Herdr and the Rex worker tools are gone. |
 
 ## What was wrong
@@ -328,8 +328,8 @@ Layers:
 
 ### Clean up
 
-- [ ] Check that `/tmp/enrich-brief-7.md` landed: Pi 1.9.0 for the Enrich Layer area and its server
-      account, and the Antigravity plugin's lean mode off there.
+- [ ] Confirm the Pi version in the Enrich Layer area and on its server account (asked for in
+      `/tmp/enrich-brief-7.md`; the session answered, but the version lines had scrolled off).
 - [ ] When that passes: delete `~/Code/pi-rex-workers` on the Mac and close the two Rex sessions
       `orchestra-harness-audit` and `enrich-own-pi-setup`.
 - [ ] Close the Pi sessions in the Enrich Layer folder that still run on the old config (two on
