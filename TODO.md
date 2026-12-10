@@ -75,6 +75,19 @@ This package (`pi-orchestrator`, renamed from pi-rex-workers on 2026-12-10):
       empty reply counts as failed, a child's `ok: false` is respected, long replies cut to head and
       tail with the `runId`. Checked locally.
 - [x] The Rex worker tools are removed; the last version is the tag `rex-workers-final`.
+- [x] 1.1.0, the orchestrator never waits inside a turn (2026-12-10):
+  - `agents/shell.md` runs a command in the background as a pi-subagents run and wakes the session
+    with its output; a failing command comes back as a failed run with its stderr. Checked.
+  - `bin/wait-session` with `rex/wait-session.lua` waits for a Rex session's Pi to report done,
+    blocked or error (or for its process to end), copies the session's report file into
+    `<this session's folder>/reports/<label>.md`, and prints the state and the path. Checked on a
+    local session, directly and through `shell`.
+  - `spawn-session` asks the new Pi for a report file and prints `report` and `wait`.
+  - Rules: "Stay answerable" and "results live in files".
+  - So a watched Rex session is tracked like a subagent: it is a pi-subagents run with an id, a
+    status, a stop, and a wake. No fork of pi-subagents was needed for that.
+  - Note: pi-subagents caches an agent's definition for a short while, so a changed agent file can
+    take a `subagent` list or get call to show up.
 
 Also on 2026-12-10: Herdr removed from the Mac and the personal server account (binaries, units,
 config, the `hr`/`hw`/`hpaste` functions, the Claude Code and opencode hooks). The Mac copies are in
@@ -188,13 +201,6 @@ against another machine over ssh (`docs/extensions.md`, "Remote Execution").
       `mesh-llm` (6), `plugins-workspace` (3), one stash in the lander, two non-git folders, a few
       notes and specs, and an `env` secrets file. The full list is in that area's round 4 backup,
       `c-only-here.txt`.
-- [ ] `agents/shell.md`: runs a command in the background and wakes the orchestrator with the result,
-      so it never waits inside a turn.
-- [ ] `rex/wait-session.lua` and `bin/wait-session`: wait until a Rex session's Pi reports done,
-      blocked or error, or its process ends; copy its report file to the orchestrator's session
-      folder on the Mac with `rex cp` (the last screen lines when there is no report); print the
-      state and the path. Run through `shell`, a finished Rex session becomes a wake.
-- [ ] `spawn-session`: ask the new session for a report file, and print the wait command to run.
 - [ ] `rex/close-finished.lua` in place of `bin/close-child-tabs`: closes child tabs whose Pi is done
       or idle and leaves working and blocked ones, so it is safe to run at any time.
 - [ ] Rules: places as facts and the model chooses (no "local mode", no "work happens on the
