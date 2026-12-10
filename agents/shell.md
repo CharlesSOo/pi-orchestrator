@@ -7,8 +7,9 @@ runner:
   args:
     - -c
     - |
-      # pi-subagents writes "<System instructions> ... <Task>" and then the task to stdin. Run only
-      # the task, and run nothing when the <Task> line is missing (the format changed).
+      # pi-subagents writes "<System instructions> ... <Task>", the task, and an "## Acceptance
+      # Contract" section to stdin. Run only the task, and run nothing when the <Task> line is
+      # missing (the format changed).
       script=$(mktemp) || exit 70
       trap 'rm -f "$script"' EXIT
       awk 'seen && /^## Acceptance Contract$/ { exit } seen { print } /^<Task>$/ { seen = 1 }' > "$script"
@@ -19,7 +20,6 @@ runner:
       bash "$script"
   promptDelivery: stdin
 async: true
-acceptance: { level: "none", reason: "the task is a command to run, not a change to accept" }
 systemPromptMode: replace
 inheritProjectContext: false
 inheritSkills: false
