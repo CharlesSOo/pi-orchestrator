@@ -223,12 +223,18 @@ Layers:
 - [x] 0.2.1: a second live run (the installed copy, two sub-sessions at once, `list`, one that
       wrote no report, close) found that a start in a missing folder succeeded and ran elsewhere.
       Fixed and re-run: it now fails with an error and leaves no session.
+- [x] 0.2.2: only in the orchestrator. The plugin is installed per folder (`pi install -l` in the
+      orchestrator folder), not for the user, and it switches itself off inside a sub-session, so
+      sub-sessions cannot start their own. Checked both. It is no longer installed for the user on
+      this Mac.
 - [ ] 2. The tracker itself, which is what this plugin is for: a status view of the orchestrator's
       Rex sessions. Today a row shows state and time. Next: the model, and what the sub-session is
       doing now. Pi only reports its state to Rex, so the rest has to come from the sub-session's
       screen (read with Lua) or from a small status file it keeps.
 - [ ] 4. Try it on `allthings` after the server's Claude limit resets.
-- [ ] Install it in the Enrich Layer Pi config (from a session in that folder).
+- [ ] Installing it in the Enrich Layer orchestrator folder was handed to the Rex session
+      `enrich-own-pi-setup` (brief: `/tmp/enrich-brief-5.md`). Check that it landed, and that only
+      the orchestrator folder has the tool.
 - [ ] Then remove what it replaces from `pi-orchestrator`: the `spawn-session` skill, `bin/wait-session`
       and `rex/wait-session.lua`. The `shell` agent stays, for background commands.
 
