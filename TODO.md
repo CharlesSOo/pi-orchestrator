@@ -16,7 +16,7 @@ section listing what is not built. Nothing below "Build next" starts until Charl
 
 | Asked for | Where it stands |
 |---|---|
-| Less time and fewer tokens per task | Settings and rules done: compaction at about 200k, one worker per change, no required scout or reviewer. Not measured again yet (2026-12-16). |
+| Less time and fewer tokens per task | Settings and rules done: compaction back on Pi's default (2026-12-10), one worker per change, no required scout or reviewer. Not measured again yet (2026-12-16). |
 | An orchestrator you can always talk to | Done, tried on the Mac: it never waits in a turn and is woken when work ends. |
 | Results as files, not text in the window | Done on the Mac for subagents and sub-sessions. The copy from another machine is untried. |
 | The model decides where work runs and how | Rules done (2.0.0). Two `AGENTS.md` files still say "delegate only when I ask" (see Build next). |
@@ -168,6 +168,12 @@ Shared config (`agents_dots` commits `82cb777`, `84eb94a`; pulled on the server)
 
 - [x] Compaction at about 200k for Fable 5.2, Opus 5.5, Sonnet 5 and Sonnet 5.5
       (`compaction.modelOverrides`, `reserveTokens: 800000`), Mac and server.
+      **Reversed 2026-12-10 on Charles's word** ("just use the normal pi compression"): the
+      `compaction` block is removed from both Pi configs on the Mac and from the `charles` and `el`
+      server accounts (`agents_dots` `1afd13c`; backups `settings.json.bak-20261210-compaction`).
+      Pi's default applies again: it compacts about 16k below the model's window, so a 1M-window
+      session can grow to nearly 1M. Long sessions were the measured cost (763k per call), so the
+      habit that replaces the setting is a fresh session per piece of work.
 - [x] Worker: thinking `medium`, and `acceptanceRole: false` so pi-subagents no longer infers a
       required review. Checked: an async worker run ends as `attested`.
 - [x] Scout on Sonnet 5.5.
@@ -240,7 +246,7 @@ the numbers under that area's own agent directory):
       its Claude account, with a matching Rex resume rule. Six packages instead of nine.
 - [x] No dependency on this repo any more: its prompt, skill, fan-out copy and scripts live in its
       workspace, and it moved from the Rex worker tools to pi-subagents.
-- [x] Compaction at about 200k in that config and on the `el` server account.
+- [x] Compaction at about 200k in that config and on the `el` server account. Reversed 2026-12-10, see above.
 - [x] Its orchestrator prompt rewritten along the same lines, approval rules kept word for word.
 - Changed outside that workspace, with backups beside each file: `~/.config/fish/config.fish` and
   `~/.config/rex/init.lua`.
