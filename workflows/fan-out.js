@@ -1,5 +1,5 @@
 // fan-out: run independent tasks as separate children and report each one.
-// Call: subagent({ workflow: "<this file>", async: true,
+// Call: subagent({ workflow: "<absolute path of this file>", async: true,
 //                  args: { tasks: [{ key, agent, task, cwd? }, ...], concurrency? },
 //                  options: { machine, context: "fresh" } })
 // The parent gets a row per task: key, ok, runId and the reply or error. One failed child does not

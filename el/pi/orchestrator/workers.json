@@ -1,6 +1,0 @@
-{
-  "area": "el",
-  "model": "claude-bridge/claude-opus-5-5",
-  "rex": "allthings-el",
-  "root": "/el/code/enrichlayer"
-}

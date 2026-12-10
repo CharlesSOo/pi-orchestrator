@@ -1,24 +1,36 @@
 {
-  "name": "pi-rex-workers",
-  "version": "0.1.0",
+  "name": "pi-orchestrator",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Pi orchestrators that run Pi workers in Rex sessions",
+  "description": "Orchestrator rules for Pi: hand project work to pi-subagents children and Rex sessions with the fewest agents and turns",
+  "keywords": [
+    "pi-package"
+  ],
   "pi": {
-    "extensions": ["./shared/pi/extensions/workers.ts"]
+    "extensions": [
+      "./extensions/orchestrator.ts",
+      "./extensions/rex-session.ts"
+    ],
+    "skills": [
+      "./skills"
+    ],
+    "subagents": {
+      "agents": [
+        "./agents"
+      ]
+    }
   },
   "scripts": {
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
-    "@earendil-works/pi-coding-agent": "*",
-    "typebox": "*"
+    "@earendil-works/pi-coding-agent": "*"
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "1.7.0",
+    "@earendil-works/pi-coding-agent": "1.8.0",
     "@types/bun": "^1.4.5",
-    "typebox": "1.3.27",
     "typescript": "^7.0.2"
   }
 }

@@ -1,0 +1,25 @@
+// Orchestrator rules, added to the system prompt of a Pi started in an orchestrator folder.
+// A folder is an orchestrator folder when it has an orchestrator.json (see README). Everywhere else
+// this extension does nothing; the package's skills and agents still load.
+// The rules text is rules/orchestrator.md; the logic is in src/rules.ts.
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { parseConfig, renderRules } from "../src/rules.ts";
+
+const PACKAGE_DIR = fileURLToPath(new URL("../", import.meta.url)).replace(/\/$/, "");
+
+export default function (pi: ExtensionAPI) {
+  const configPath = join(process.cwd(), "orchestrator.json");
+  if (!existsSync(configPath)) return;
+  const config = parseConfig(readFileSync(configPath, "utf8"));
+  const template = readFileSync(join(PACKAGE_DIR, "rules", "orchestrator.md"), "utf8");
+
+  // Set on every run: Pi sends a section again only when its text changed, which here happens when
+  // the todo tool is switched on or off.
+  pi.on("before_agent_start", (event) => {
+    const hasTodo = event.systemPromptOptions.selectedTools?.includes("todo_write") ?? false;
+    event.systemPromptOptions.sections.orchestrator = renderRules(template, config, { packageDir: PACKAGE_DIR, hasTodo });
+  });
+}
