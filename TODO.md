@@ -414,7 +414,10 @@ Layers:
     sub-sessions and switches Rex to the one picked, or shows it in a split beside the
     orchestrator. Check first what Rex offers for switching a client to a session;
   - sub-sessions listed in pi-subagents' fleet view through its display-only hook, each row
-    labelled with its kind and machine, so agents and sub-sessions are one list.
+    labelled with its kind and machine, so agents and sub-sessions are one list;
+  - the list is headed "Sessions", not "async subagent" (asked by Charles, 2026-12-10). That
+    heading is fixed text in pi-subagents (`src/tui/render.ts:2552`) with no setting, so it means
+    our own widget with `asyncWidget: false`, or asking upstream for a label setting.
 - [ ] `pi-orchestrator` 3.0.0, the thin layer (see "Direction" at the top), no folder and no config file:
   - the rules become the draft there; the call shapes move to an `orchestrating` skill;
   - remove `orchestrator.json` and the check for it; the rules are on wherever the package is
