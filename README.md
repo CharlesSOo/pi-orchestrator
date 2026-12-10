@@ -85,6 +85,11 @@ This session is the front desk for client work. Each client is one project.
 
 Folders without an `orchestrator.json` are unaffected, apart from the skills and the agent below.
 
+An orchestrator rarely needs every skill installed for its area, and each one costs tokens on every
+turn. To list only some, set `skills` in the folder's `.pi/settings.json` to `"!*"` followed by one
+`"+skills/<name>"` per skill to keep (this form filters skill folders Pi discovers; a packaged
+skill is filtered on its package entry instead).
+
 ## What is in the package
 
 ```
