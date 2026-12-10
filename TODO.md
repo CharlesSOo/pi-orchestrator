@@ -154,6 +154,10 @@ the numbers under that area's own agent directory):
   closing a tab ends its Pi.
 - **An effort sweep.** There is no fixed task set to run it on. The levels are the documented
   starting points; `usage-report` shows the effect over a week.
+- **`codemode` in the orchestrator.** Tried on Pi 1.9.0 (2026-12-10) in an orchestrator folder: it
+  adds about 1,000 tokens to every turn (27.6k to 28.6k), and on a four-part chore it saved no turn,
+  because the model already puts its commands into one `bash` call (2 turns either way). It would
+  pay where a turn makes many separate non-shell tool calls, which this orchestrator does not.
 - **Our own background tool in the extension** (spawn a process, `pi.sendMessage` when it exits).
   More code, and it loses its jobs on `/reload`; pi-subagents already keeps detached runs.
 
@@ -260,7 +264,6 @@ Layers:
       or idle and leaves working and blocked ones, so it is safe to run at any time.
 - [ ] Try it on a real run: a slow command and a Rex session running, a question asked meanwhile,
       both wakes arriving. Also watch the orchestrator keep its steps on the todo list.
-- [ ] Try `codemode` in the orchestrator and measure turns per task.
 - [ ] Help the orchestrator decide where work goes: a way to ask each place whether it has a
       repository and how current its copy is.
 - [ ] Close the Pi sessions in the Enrich Layer folder that still run on the old config (two on
