@@ -409,7 +409,12 @@ Layers:
   - the report request also asks for anything about the brief or the machine that got in its way;
   - the row also shows the model and what it is doing now (read the screen with Lua first; a
     status file only if that proves unreliable);
-  - a second copy of the plugin in one Pi does nothing.
+  - a second copy of the plugin in one Pi does nothing;
+  - open one from the orchestrator (asked by Charles, 2026-12-10): a command that lists the
+    sub-sessions and switches Rex to the one picked, or shows it in a split beside the
+    orchestrator. Check first what Rex offers for switching a client to a session;
+  - sub-sessions listed in pi-subagents' fleet view through its display-only hook, each row
+    labelled with its kind and machine, so agents and sub-sessions are one list.
 - [ ] `pi-orchestrator` 3.0.0, the thin layer (see "Direction" at the top), no folder and no config file:
   - the rules become the draft there; the call shapes move to an `orchestrating` skill;
   - remove `orchestrator.json` and the check for it; the rules are on wherever the package is
