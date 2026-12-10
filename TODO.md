@@ -206,9 +206,9 @@ Decided 2026-12-10. Repo: `github.com/CharlesSOo/pi-rex-subsession` (public).
   state, kept up to date, and a message when it finishes, gets stuck or exits.
 - **Its result is a file.** The sub-session writes a report; Rex copies it to
   `<main session's folder>/reports/<id>.md` on the Mac; the main session gets the path.
-- **Where it runs is the model's call**: where the repository lives and is current, what needs this
-  Mac (a local browser, local files), or what you say. Places should be able to answer "is this
-  repository here?".
+- **Its scope is only the Rex sessions the orchestrator opens**: start, follow, talk to, bring the
+  report back, close. It is a status view and a tracker. Where work should run is the
+  orchestrator's decision, not this plugin's; the tool only takes a `machine`.
 - **Split:** Pi does the tool, the display, the wake and the state; Rex does the session, the status
   events, typing into it, and carrying the report file; the Rex side is Lua.
 
@@ -220,9 +220,13 @@ Layers:
       live run on this Mac: a main session started a sub-session and ended its turn, was woken when
       it finished, read the report from its own session folder, sent a follow-up, was woken again,
       and closed it.
-- [ ] 2. Placement help: a `where` action that asks each place whether it has a repository and how
-      current its copy is.
-- [ ] 3. Richer rows: the model and what it is doing now.
+- [x] 0.2.1: a second live run (the installed copy, two sub-sessions at once, `list`, one that
+      wrote no report, close) found that a start in a missing folder succeeded and ran elsewhere.
+      Fixed and re-run: it now fails with an error and leaves no session.
+- [ ] 2. The tracker itself, which is what this plugin is for: a status view of the orchestrator's
+      Rex sessions. Today a row shows state and time. Next: the model, and what the sub-session is
+      doing now. Pi only reports its state to Rex, so the rest has to come from the sub-session's
+      screen (read with Lua) or from a small status file it keeps.
 - [ ] 4. Try it on `allthings` after the server's Claude limit resets.
 - [ ] Install it in the Enrich Layer Pi config (from a session in that folder).
 - [ ] Then remove what it replaces from `pi-orchestrator`: the `spawn-session` skill, `bin/wait-session`
@@ -247,6 +251,8 @@ Layers:
 - [ ] Try it on a real run: a slow command and a Rex session running, a question asked meanwhile,
       both wakes arriving. Also watch the orchestrator keep its steps on the todo list.
 - [ ] Try `codemode` in the orchestrator and measure turns per task.
+- [ ] Help the orchestrator decide where work goes: a way to ask each place whether it has a
+      repository and how current its copy is.
 - [ ] Close the Pi sessions in the Enrich Layer folder that still run on the old config (two on
       GRO-1491, one "v3 api or mcp", plus `enrich-own-pi-setup` and `orchestra-harness-audit`), run
       that area's session import once more, then move the personal-side copies of its session logs
