@@ -129,8 +129,12 @@ the numbers under that area's own agent directory):
 
 ## Left
 
-- [ ] Decide: which Claude account stays on this Mac, gmail or `m@charles.so`. A fish hook switches
-      by folder today.
+- [ ] Read `/tmp/enrich-setup-report-4.md` (Rex session `enrich-own-pi-setup`). It covers three
+      decisions of 2026-12-10: gmail as the one Claude account on this Mac (the server stays on
+      `m@charles.so`; the zsh side is done), company CLIs on PATH only inside the Enrich Layer
+      folder, and `~/Code/enrichlayer` moved to the Trash as `enrichlayer-code-20261210`.
+- [ ] Empty that Trash folder once nothing in it is needed: it holds unpushed commits and uncommitted
+      changes that exist nowhere else.
 - [ ] `agents/shell.md`: runs a command in the background and wakes the orchestrator with the result,
       so it never waits inside a turn.
 - [ ] `bin/wait-session LABEL [-S HOST]`: exits when that Rex session's Pi reports done, blocked or
@@ -141,28 +145,21 @@ the numbers under that area's own agent directory):
 - [ ] Local mode: an `orchestrator.json` with no `ssh` means the projects are on this machine.
 - [ ] Try it on a real run: a slow command and a Rex session running, a question asked meanwhile,
       both wakes arriving. Also watch the orchestrator keep its steps on the todo list.
-- [ ] Decide: company CLIs on PATH only inside the Enrich Layer folder. It worked through
-      `PNPM_HOME`, but the company's background updater hardcodes `~/Library/pnpm` and would put
-      them back, so it was reverted. Either a change in the Tools repo (an MR), or leave them global.
 - [ ] Close the Pi sessions in the Enrich Layer folder that still run on the old config (two on
       GRO-1491, one "v3 api or mcp", plus `enrich-own-pi-setup` and `orchestra-harness-audit`), run
       that area's session import once more, then move the personal-side copies of its session logs
       (728 MB) to the Trash.
 - [ ] Find out why the Rex session `api-playbook-slowness`, started after the fish hook, still used
       the old Pi config.
-- [ ] Five company checkouts left in `~/Code/enrichlayer` because the Enrich Layer folder already has
-      a copy and these hold work: the lander (18 unpushed commits), `company-pages-pipeline` (64
-      changed files, 2 unpushed commits, 6 worktrees), `plausible` (21 changed files), `tools` (7),
-      `customer-support` (3). Push or carry the work over, then delete them. Also undecided there:
-      11 repositories from the GitHub organisation and a few non-git folders.
 - [ ] The two MCP servers `thoughtlog` and `enrichlayer-v3` are switched off; both need a fix on the
       server side before they can connect.
 - [ ] After 08:00 UTC (server Claude limit resets): run one worker and one reviewer on `allthings`,
       and one scout from the Enrich Layer orchestrator.
 - [ ] When that passes: delete `~/Code/pi-rex-workers` on the Mac and close the two Rex sessions
       `orchestra-harness-audit` and `enrich-own-pi-setup`.
-- [ ] Decide: client send credentials. `hjcloseouts_email/.env` on the server holds the Klaviyo key,
-      so any agent with a shell there can send to customers.
+- [ ] Decide, low priority: the client project folder on the server holds the key that sends email
+      to the client's customers, so an agent working there could send by mistake; only an instruction
+      tells it not to. Fine to leave while no agent works in that folder.
 - [ ] Delete the `enterworld.smol.capital` hostname and its Access app in Cloudflare (the Herdr tunnel
       behind it is stopped).
 - [ ] `~/.agents/install.sh` would bring back three packages the live settings dropped (`ponytail`,
