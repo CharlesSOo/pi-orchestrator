@@ -453,6 +453,13 @@ Layers:
       packages load in Enrich Layer sessions too. Order: thin the global config, then the Enrich
       Layer session moves its side. The brief for that side is `/tmp/enrich-brief-10.md` (written,
       not sent; its report goes to `/tmp/enrich-setup-report-5.md`).
+- [x] The company's Pi extensions package (`pi-tools` 1.0.29, from its GitLab npm registry) is
+      installed in the Enrich Layer orchestrator folder (`pi install -l`, 2026-12-10). A fresh Pi
+      there lists it and its `intercom-support` skill. Only the package's own extension loads: its
+      seven bundled third-party ones (goal, ask-user-question, Plannotator, powerline footer,
+      cc-extensions, usage, pi-subagents 0.87.0) are named in its manifest by paths inside the
+      package, and npm put those folders beside it, so Pi finds none of them. That also means no
+      second pi-subagents, so no filter was added.
 - [x] The boundary extension is removed from the global config (2026-12-10, `agents_dots`
       `6f29fcc`, pulled on the server; copy in Trash `config-cleanup-20261210`). Charles's call: it
       blocked ordinary commands by text match, including reading its own file. What it did and
