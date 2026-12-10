@@ -27,6 +27,8 @@ test("the shipped template renders with no placeholder left", () => {
   expect(text).toContain("/pkg/workflows/fan-out.js");
   expect(text).toContain("/pkg/bin/close-child-tabs box-dev");
   expect(text).toContain("Any folder directly under it is a project");
+  expect(text).toContain("**Stay answerable.**");
+  expect(text).toContain('agent: "shell"');
 });
 
 test("a project list limits the folders", () => {

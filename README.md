@@ -98,10 +98,13 @@ extensions/rex-session.ts    sets REX_SESSION, which machine: "local" children n
 rules/orchestrator.md        the rules text; {{placeholders}} are filled from orchestrator.json
 src/rules.ts                 config parsing and rendering (tests/rules.test.ts)
 agents/reviewer.md           the reviewer: may run checks with bash, edits nothing, answers PASS or FAIL
+agents/shell.md              runs a command in the background and wakes the session with the result
 skills/spawn-session/        start a fresh Pi in its own Rex session, here or with -S HOST on a server
 skills/work-locally/         "do this local": keep a task on this machine
 workflows/fan-out.js         several children at once: 3 at a time, one retry on a transient launch
                              failure, a row per task, long replies cut short
+bin/wait-session             waits for a Rex session's Pi to finish and brings its report file back
+rex/wait-session.lua         the Rex side of that: follows the session's Program Status events
 bin/close-child-tabs         closes the idle tabs finished children leave open
 bin/usage-report             token use per session folder, here or on another machine
 ```

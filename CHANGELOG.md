@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.1.0] - 2026-12-10
+
+The orchestrator never waits inside a turn.
+
+- `shell` agent: runs a command in the background and wakes the session with its output and exit
+  status.
+- `bin/wait-session` and `rex/wait-session.lua`: wait for a Rex session's Pi to finish or get stuck,
+  copy its report file into the orchestrator's session folder, and print the state and the path.
+- `spawn-session` asks the new session for a report file and prints the wait command.
+- Rules: "Stay answerable", and results live in files.
+
 ## [1.0.0] - 2026-12-10
 
 First release as a Pi package, renamed from pi-rex-workers.

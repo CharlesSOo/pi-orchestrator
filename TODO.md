@@ -158,6 +158,13 @@ run and how they connect. Each side keeps to what its docs say it is built for.
 | Anything that reacts to what a session does | Rex | Lua: `rex.wait`, `rex.on`, `rex.stop` |
 | A quick command whose output the orchestrator reads | ssh | plain `ssh HOST …` |
 
+**Results come back as files, not as text in the window.** A child's reply is already saved as a
+file under the orchestrator's session folder on the Mac (pi-subagents). A Rex session gets the same:
+its Pi writes a short report file when it finishes or gets stuck, Rex carries it back with `rex cp`
+into `<session folder>/reports/<label>.md`, and the orchestrator is woken with the state and the
+path. It opens the file only when it needs the detail, so the context stays in files, keyed by the
+session.
+
 Two bridges join them. Pi to Rex exists already: Pi's status reports, children placed in Rex tabs,
 and `spawn-session`. Rex to Pi is the missing one: a Lua script that waits for a session to finish,
 run as a Pi background command, so that "the session finished" wakes the orchestrator.
@@ -183,9 +190,11 @@ against another machine over ssh (`docs/extensions.md`, "Remote Execution").
       `c-only-here.txt`.
 - [ ] `agents/shell.md`: runs a command in the background and wakes the orchestrator with the result,
       so it never waits inside a turn.
-- [ ] `rex/wait-session.lua`: exits when a Rex session's Pi reports done, blocked or error, or its
-      process ends; prints the state, its message and the last lines. Run through `shell`, a
-      finished Rex session becomes a wake.
+- [ ] `rex/wait-session.lua` and `bin/wait-session`: wait until a Rex session's Pi reports done,
+      blocked or error, or its process ends; copy its report file to the orchestrator's session
+      folder on the Mac with `rex cp` (the last screen lines when there is no report); print the
+      state and the path. Run through `shell`, a finished Rex session becomes a wake.
+- [ ] `spawn-session`: ask the new session for a report file, and print the wait command to run.
 - [ ] `rex/close-finished.lua` in place of `bin/close-child-tabs`: closes child tabs whose Pi is done
       or idle and leaves working and blocked ones, so it is safe to run at any time.
 - [ ] Rules: places as facts and the model chooses (no "local mode", no "work happens on the
@@ -193,7 +202,6 @@ against another machine over ssh (`docs/extensions.md`, "Remote Execution").
       command runs in a Rex block with `rex run --wait` through `shell`; one paragraph on what Rex
       is for.
 - [ ] `orchestrator.json` lists places instead of one machine; `work-locally` folds into the rules.
-- [ ] `spawn-session`: say how to be told when the session finishes (`wait-session` through `shell`).
 - [ ] Try it on a real run: a slow command and a Rex session running, a question asked meanwhile,
       both wakes arriving. Also watch the orchestrator keep its steps on the todo list.
 - [ ] Try `codemode` in the orchestrator and measure turns per task.

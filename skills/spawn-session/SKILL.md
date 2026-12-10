@@ -6,8 +6,8 @@ description: Hand a self-contained subtask to a fresh Pi in its own Rex session,
 # Spawn a session for a subtask
 
 Starts a new Rex session, on this machine or on a server, running a fresh interactive Pi with a
-brief as its first message. The user drives that session directly; nothing comes back to this
-thread.
+brief as its first message. The user drives that session directly. Nothing comes back to this
+thread unless you ask to be told when it ends (step 5).
 
 ## When it makes sense
 
@@ -46,6 +46,11 @@ EOF
 
 `-S HOST` starts the session on another machine (a label from `rex hosts`); `-c` is then a folder
 on that machine. Use it when the project lives there. The script refuses a label that already
-exists. It prints the new `session_id`.
+exists. It prints the new `session_id`, and two things for step 5: `report` and `wait`.
 
 4. Tell the user the session label in one line, and continue with the current thread.
+5. Only when this thread should learn how the session ended: run the printed `wait` command in the
+   background, `subagent({ agent: "shell", task: "<the wait command>", async: true })`, and end your
+   turn. Never run it in the foreground: it lasts as long as the session works. When the session's
+   Pi finishes or gets stuck you are woken with its state, and its report is at the `report` path,
+   a file under this session's folder. Read it then.
