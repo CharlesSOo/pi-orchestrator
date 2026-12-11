@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.1] - 2026-12-11
+
+- The rules say not to look in on a running agent: it reports when it is done.
+- Two chores are no longer rules: retrying a failed launch (fan-out does it) and when to close
+  finished tabs (the rules now only say what closes them).
+- A fan-out reply that was cut names the call that returns the whole reply.
+
 ## [2.1.0] - 2026-12-10
 
 Subagents only.

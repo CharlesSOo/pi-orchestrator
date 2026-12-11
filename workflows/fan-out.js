@@ -29,16 +29,16 @@ function launch(t) {
   return start(t, t.key).catch((error) => (TRANSIENT.test(message(error)) ? start(t, `${t.key}-retry`) : Promise.reject(error)));
 }
 
-function shorten(reply) {
+function shorten(reply, runId) {
   if (reply.length <= HEAD + TAIL) return reply;
-  return `${reply.slice(0, HEAD)}\n\n[... ${reply.length - HEAD - TAIL} characters cut; the whole reply is in the child's run ...]\n\n${reply.slice(-TAIL)}`;
+  return `${reply.slice(0, HEAD)}\n\n[... ${reply.length - HEAD - TAIL} characters cut; for the whole reply: subagent({ action: "status", id: "${runId}" }) ...]\n\n${reply.slice(-TAIL)}`;
 }
 
 function row(t, result) {
   const reply = String(result.output ?? "").trim();
   // A child that finished without a reply did not report, so it counts as failed.
   if (!reply) return { key: t.key, ok: false, runId: result.runId, reply: "(child finished without a reply)" };
-  return { key: t.key, ok: result.ok !== false, runId: result.runId, reply: shorten(reply) };
+  return { key: t.key, ok: result.ok !== false, runId: result.runId, reply: shorten(reply, result.runId) };
 }
 
 const rows = new Array(tasks.length);

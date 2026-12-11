@@ -148,6 +148,22 @@ report trouble.
   - Worth a look, not a verdict: in four days the Enrich Layer orchestrator sent 196 `steer` and 49
     `status` calls for 221 runs.
 
+**Fixed from the third pass, 2026-12-11** (`pi-orchestrator` 2.1.1; `agents_dots`):
+
+- The false "stuck" signal: `control` in pi-subagents' config (`<agent-dir>/extensions/subagent/config.json`,
+  both Pi configs on the Mac): attention after 15 minutes of silence, not 60 seconds; the
+  long-running notice after 1 hour, not 4 minutes. Three failed tool calls in a row still flags.
+  The rules also say not to look in on a running agent (Charles: "it should just report back").
+- The stale lines: `~/.agents/pi/AGENTS.md` no longer names `spawn-session`;
+  `~/el/.pi/agent/AGENTS.md` allows delegation in an orchestrator session and names both
+  subscriptions; `~/el/orchestrator/AGENTS.md` says projects are on the server and some on the Mac.
+  Backups in `~/.Trash/config-cleanup-20261211`.
+- The retry rule is deleted. The close-tabs line is now only the fact of what closes them; when is
+  the model's call. Still to do: `rex/close-finished.lua`, so nothing has to remember.
+- A cut fan-out reply names the call that returns the whole reply. (It already carried the run id;
+  the finding above overstated this.)
+- Not done: the settings drift, context-mode, the time signal, the effort trial, the eval.
+
 Decided from this pass:
 
 - **No package for the agents an orchestrator starts.** A session can be started in any folder on
