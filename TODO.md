@@ -531,6 +531,16 @@ Layers:
       `~/.claude-me`, `m@charles.so` on the server. Empty `~/.claude-profiles` removed. Its "Left
       the default model alone" warning can return when a model other than the default is picked
       there, since the part cannot be unloaded without removing the package.
+- [ ] **The "Left the default model alone" warning, cause found 2026-12-11.** `@el/pi-tools`
+      (1.0.29) records every model pick as "the default" in `<agent-dir>/account-default.json`
+      (`extensions/accounts/fallback.ts:822`), then after every turn tries to write it back to
+      Pi's settings and warns when the two differ (`:473`, `:961`). It assumes Pi saves every pick
+      as the default; Pi 1.9 saves only on Ctrl+S, and the six sessions share one settings file and
+      one record. So any session not on the startup default warns once, whichever model. Setting
+      the default to `gemini-4-carbon` (2026-12-10) did not fix it. Harmless: nothing is written,
+      no account is switched. No setting turns it off. Fix belongs in the tools repo: skip the
+      restore unless this session made an automatic switch. Decide: that fix, live with it, or
+      remove the package from the folder.
 - [ ] Decide: `~/.claude-server` and the launchd job `so.charles.claude-server-token` copy the
       server login's access token to the Mac every 5 minutes for QuotaTracker. Keep or remove.
 - [x] Rules changed (2026-12-10, `b067d24`, updated in both Pi configs on the Mac): work in a
