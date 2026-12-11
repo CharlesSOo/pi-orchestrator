@@ -539,8 +539,10 @@ Layers:
       one record. So any session not on the startup default warns once, whichever model. Setting
       the default to `gemini-4-carbon` (2026-12-10) did not fix it. Harmless: nothing is written,
       no account is switched. No setting turns it off. Fix belongs in the tools repo: skip the
-      restore unless this session made an automatic switch. Decide: that fix, live with it, or
-      remove the package from the folder.
+      restore unless this session made an automatic switch. Charles chose that fix (2026-12-11):
+      brief `/tmp/enrich-brief-11.md`, started in a fresh Enrich Layer orchestrator session (Rex tab
+      `fix-default-model-warning`). It is to open a merge request and not merge; its report goes to
+      `/tmp/enrich-fix-report-11.md`. Until a fixed release is installed the warning stays.
 - [ ] Decide: `~/.claude-server` and the launchd job `so.charles.claude-server-token` copy the
       server login's access token to the Mac every 5 minutes for QuotaTracker. Keep or remove.
 - [x] Rules changed (2026-12-10, `b067d24`, updated in both Pi configs on the Mac): work in a
