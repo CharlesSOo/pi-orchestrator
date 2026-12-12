@@ -1,7 +1,7 @@
 # pi-orchestrator
 
-Makes a [Pi](https://pi.dev) session an orchestrator: you talk to it, it gets the work done itself,
-or through subagents, and it stays free to talk while they work.
+Makes a [Pi](https://pi.dev) session an orchestrator: you talk to it, it researches and writes
+the brief, a worker you can watch in Rex does the building, and it stays free to talk meanwhile.
 
 It needs [pi-subagents](https://github.com/nicobailon/pi-subagents) and
 [Rex](https://www.superlogical.com/rex).
@@ -35,8 +35,9 @@ on every machine is safe: how a session was started decides what it is, not wher
 
 ## The rules
 
-They give the model facts and leave the decisions to it. Nothing is mandatory: no scout before a
-worker, no reviewer after one, no rule that work happens on a server.
+They give the model facts and leave most decisions to it: no scout before a worker, no reviewer
+after one, no rule that work happens on a server. One thing is fixed: the orchestrator does not
+build.
 
 - **Places.** The machines work can run on, and where their projects are. The model picks one from
   where the repository lives and is current, what only this machine can do (a local browser, local
@@ -44,9 +45,13 @@ worker, no reviewer after one, no rule that work happens on a server.
 - **What it costs.** Context read per turn, times the number of turns. Every agent starts cold and
   every one that finishes wakes the orchestrator, so it uses the fewest agents and turns that get
   the work done correctly.
-- **Ways to get work done.** Itself, for questions and anything a few commands settle. A subagent,
-  for a job whose result comes back. A Rex session you can open and type into, only when you ask
-  for one: the model starts it with Rex's own skill and does not track it.
+- **Who does what.** The orchestrator holds the conversation, researches and writes the brief. A
+  worker makes every change to a project, without being asked for each time.
+- **Starting a worker.** The brief is a markdown file under `briefs/` in the orchestrator folder.
+  The worker is always started with `machine`, so it is a Pi of its own in a Rex tab: in the
+  orchestrator's session for `local`, in the `subagents` session of Rex on another machine.
+- **A Rex session you can open** and type into, only when you ask for one: the model starts it
+  with Rex's own skill and does not track it.
 - **Stay answerable.** A message you type reaches the model only between tool calls, so it never
   waits inside a turn. Anything slow runs as an agent or as a background command, and it is woken
   when that ends.

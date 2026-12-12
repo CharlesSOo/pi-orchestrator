@@ -33,7 +33,16 @@ test("the shipped template renders with no placeholder left", () => {
   expect(text).toContain("/pkg/bin/close-child-tabs");
   expect(text).toContain("**Stay answerable.**");
   expect(text).toContain('agent: "shell"');
-  expect(text).toContain("You decide which; none is required.");
+});
+
+test("building always goes to a worker with a brief file, in a Rex tab", () => {
+  const text = renderRules(template, config, env);
+  expect(text).not.toContain("none is required");
+  expect(text).toContain("Do not make such a change yourself");
+  expect(text).toContain("`briefs/<short-name>.md`");
+  expect(text).toContain("with `machine` set, on this machine too");
+  expect(text.match(/options: \{ machine: "<place>", context: "fresh" \}/g)).toHaveLength(2);
+  expect(text).not.toContain("worktree: true");
 });
 
 test("there is one way to start an agent, and Rex sessions are left to the rex skill", () => {

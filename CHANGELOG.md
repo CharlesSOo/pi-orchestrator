@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.2.0] - 2026-12-12
+
+The orchestrator does not build.
+
+- Every change to a project goes to a worker, without being asked for each time. The orchestrator
+  holds the conversation, researches and writes the brief. Before, the rules left the choice to the
+  model, and on Gemini it did whole tasks itself with nothing to watch.
+- The brief is a markdown file under `briefs/` in the orchestrator folder; the worker is told to
+  read it.
+- A worker is always started with `machine`, `local` included, so it is a Pi of its own in a Rex
+  tab. Without it a worker on this machine ran with no tab.
+- `worktree: true` is no longer suggested; a second writer gets a `git worktree add` folder as `cwd`.
+
 ## [2.1.1] - 2026-12-11
 
 - The rules say not to look in on a running agent: it reports when it is done.
