@@ -9,6 +9,9 @@
 //   errors are transient.
 // - A long reply is cut to its start and end, so it does not sit in the parent's context for the rest
 //   of the session. The whole reply stays in the child's run: subagent({ action: "status", id: runId }).
+// - A child has no time limit: a build can take hours. pi-subagents has no "off", so each child gets
+//   the largest deadline it accepts (24.8 days) in place of its 30-minute default. A child that goes
+//   quiet is reported to the parent by pi-subagents' own attention notice.
 // Workflow scripts may not define async functions, so this uses promise chains.
 const tasks = args.tasks;
 if (!Array.isArray(tasks) || tasks.length === 0) throw new Error("fan-out needs args.tasks: [{ key, agent, task, cwd? }, ...]");
@@ -16,13 +19,14 @@ const concurrency = Math.max(1, Math.min(Number(args.concurrency) || 3, tasks.le
 const TRANSIENT = /SSH StreamLocal forwarding did not create its local socket|did not start the pi-subagents bridge/;
 const HEAD = 4000;
 const TAIL = 2000;
+const NO_DEADLINE = 2147483647;
 
 function message(error) {
   return String(error && error.message ? error.message : error);
 }
 
 function start(t, key) {
-  return runs.run(key, { agent: t.agent, task: t.task, ...(t.cwd ? { cwd: t.cwd } : {}) });
+  return runs.run(key, { agent: t.agent, task: t.task, timeoutMs: NO_DEADLINE, ...(t.cwd ? { cwd: t.cwd } : {}) });
 }
 
 function launch(t) {

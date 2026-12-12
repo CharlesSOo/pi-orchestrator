@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.2.2] - 2026-12-12
+
+A worker has no time limit.
+
+- A worker that was 30 minutes into a build, and active two seconds before, was stopped by
+  pi-subagents' default run deadline. The rules now say running time is never a reason to stop a
+  worker; a worker that has gone quiet is looked at once, and one that stopped early is resumed.
+- `fan-out` gives each child pi-subagents' largest deadline (24.8 days); it has no "off".
+- README: the `timeoutMs` setting that does the same for a single worker.
+
 ## [2.2.1] - 2026-12-12
 
 - The orchestrator's job is spelled out as four things: plan, wait for workers to report back,

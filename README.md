@@ -101,6 +101,16 @@ In `subagents` in Pi's settings, on each machine:
 review required", which asks for the reviewer these rules make optional. Give each role a `model`
 there too if it should differ from the session's.
 
+A worker has no time limit here, because a build can take hours. pi-subagents stops a run after 30
+minutes by default and has no "off", so set its largest deadline (24.8 days) in
+`~/.pi/agent/extensions/subagent/config.json` on the machine the orchestrator runs on. `control`
+is the check that replaces the deadline: the orchestrator is told when a worker has been quiet for
+`needsAttentionAfterMs`.
+
+```json
+{ "timeoutMs": 2147483647, "control": { "needsAttentionAfterMs": 900000, "activeNoticeAfterMs": 3600000 } }
+```
+
 For models with a 1M context, set compaction, or sessions grow to the full window before they
 compact and every turn reads all of it:
 

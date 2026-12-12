@@ -64,6 +64,15 @@ test("there is one way to start an agent, and Rex sessions are left to the rex s
   expect(text.indexOf("**A Rex session I can open**")).toBeLessThan(text.indexOf("**Stay answerable.**"));
 });
 
+test("a worker has no time limit, in the rules and in fan-out", () => {
+  const text = renderRules(template, config, env);
+  expect(text).toContain("**No time limit.**");
+  expect(text).toContain('action: "status"');
+  const fanOut = readFileSync(new URL("../workflows/fan-out.js", import.meta.url), "utf8");
+  expect(fanOut).toContain("timeoutMs: NO_DEADLINE");
+  expect(fanOut).toContain("const NO_DEADLINE = 2147483647;");
+});
+
 test("the todo rule appears only when the todo tool is active", () => {
   expect(renderRules(template, config, env)).not.toContain("todo_write");
   expect(renderRules(template, config, { ...env, hasTodo: true })).toContain("- Keep the run on the todo list (`todo_write`)");
