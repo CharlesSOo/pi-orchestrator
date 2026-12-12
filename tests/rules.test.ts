@@ -39,6 +39,7 @@ test("building always goes to a worker with a brief file, in a Rex tab", () => {
   const text = renderRules(template, config, env);
   expect(text).not.toContain("none is required");
   expect(text).toContain("Do not make such a change yourself");
+  expect(text).toContain("`subagent` is the only way work reaches a project");
   expect(text).toContain("`briefs/<short-name>.md`");
   expect(text).toContain("with `machine` set, on this machine too");
   expect(text.match(/options: \{ machine: "<place>", context: "fresh" \}/g)).toHaveLength(2);

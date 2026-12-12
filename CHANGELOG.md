@@ -11,6 +11,8 @@ The orchestrator does not build.
   read it.
 - A worker is always started with `machine`, `local` included, so it is a Pi of its own in a Rex
   tab. Without it a worker on this machine ran with no tab.
+- The split is worded for any model: whatever file and command tools the model has (Gemini on the
+  Antigravity bridge brings its own), `subagent` is the only way work reaches a project.
 - `worktree: true` is no longer suggested; a second writer gets a `git worktree add` folder as `cwd`.
 
 ## [2.1.1] - 2026-12-11
