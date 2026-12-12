@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.1] - 2026-12-12
+
+- The orchestrator's job is spelled out as four things: plan, wait for workers to report back,
+  review what they report, and pass new information on.
+- New information, a follow-up or a failed check goes to the worker that has the job (`steer` while
+  it runs, `resume` once it has finished), not to a new worker that starts cold.
+
 ## [2.2.0] - 2026-12-12
 
 The orchestrator does not build.

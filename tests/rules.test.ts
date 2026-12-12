@@ -46,6 +46,15 @@ test("building always goes to a worker with a brief file, in a Rex tab", () => {
   expect(text).not.toContain("worktree: true");
 });
 
+test("the orchestrator plans, waits, reviews and writes new information to the worker that has the job", () => {
+  const text = renderRules(template, config, env);
+  expect(text.startsWith("This folder is an orchestrator. You do not build.")).toBe(true);
+  for (const part of ["- Plan:", "- Wait:", "- Review:", "- Pass on:"]) expect(text).toContain(part);
+  expect(text).toContain('action: "steer"');
+  expect(text).toContain('action: "resume"');
+  expect(text.indexOf("**New information.**")).toBeLessThan(text.indexOf("**Stay answerable.**"));
+});
+
 test("there is one way to start an agent, and Rex sessions are left to the rex skill", () => {
   const text = renderRules(template, config, env);
   expect(text).not.toContain("subsession");

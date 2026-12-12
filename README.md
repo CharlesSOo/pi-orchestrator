@@ -1,7 +1,8 @@
 # pi-orchestrator
 
-Makes a [Pi](https://pi.dev) session an orchestrator: you talk to it, it researches and writes
-the brief, a worker you can watch in Rex does the building, and it stays free to talk meanwhile.
+Makes a [Pi](https://pi.dev) session an orchestrator: it does not build. It plans, hands the work
+to workers you can watch in Rex, waits for them to report back, reviews what they report, and
+writes new information to their sessions. It stays free to talk meanwhile.
 
 It needs [pi-subagents](https://github.com/nicobailon/pi-subagents) and
 [Rex](https://www.superlogical.com/rex).
@@ -45,8 +46,10 @@ build.
 - **What it costs.** Context read per turn, times the number of turns. Every agent starts cold and
   every one that finishes wakes the orchestrator, so it uses the fewest agents and turns that get
   the work done correctly.
-- **Who does what.** The orchestrator holds the conversation, researches and writes the brief. A
-  worker makes every change to a project, without being asked for each time.
+- **Who does what.** The orchestrator plans, waits, reviews and passes things on. A worker makes
+  every change to a project, without being asked for each time.
+- **New information.** It goes to the worker that has the job: `steer` while it runs, `resume`
+  once it has finished. A new worker is for a new job.
 - **Starting a worker.** The brief is a markdown file under `briefs/` in the orchestrator folder.
   The worker is always started with `machine`, so it is a Pi of its own in a Rex tab: in the
   orchestrator's session for `local`, in the `subagents` session of Rex on another machine.
