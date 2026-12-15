@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.2.3] - 2026-12-15
+
+A worker checks its own change in a browser.
+
+- With a browser MCP such as `chrome` (chrome-devtools-mcp) in a place, the worker that made a
+  visible change checks it there and reports what it saw. The orchestrator does not drive the
+  browser to check a worker's change, since every page snapshot stays in its context.
+- A worker's job includes commits, pushes and merge requests.
+
 ## [2.2.2] - 2026-12-12
 
 A worker has no time limit.
