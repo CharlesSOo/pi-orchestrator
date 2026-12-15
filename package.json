@@ -1,6 +1,6 @@
 {
   "name": "pi-orchestrator",
-  "version": "2.2.3",
+  "version": "2.2.4",
   "private": true,
   "type": "module",
   "description": "Orchestrator rules for Pi: hand project work to pi-subagents children with the fewest agents and turns",

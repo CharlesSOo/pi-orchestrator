@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.2.4] - 2026-12-15
+
+Tabs are named after the work in them.
+
+- A brief asks the worker to rename its Rex tab `subagent-<task>` as its first step. The prefix
+  stays, so `close-child-tabs` still finds it.
+- The orchestrator names its own tab after the job it has taken on.
+
 ## [2.2.3] - 2026-12-15
 
 A worker checks its own change in a browser.
