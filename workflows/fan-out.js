@@ -1,12 +1,11 @@
 // fan-out: run independent tasks as separate children and report each one.
 // Call: subagent({ workflow: "<absolute path of this file>", async: true,
 //                  args: { tasks: [{ key, agent, task, cwd? }, ...], concurrency? },
-//                  options: { machine, context: "fresh" } })
+//                  options: { machine: "local", context: "fresh" } })
 // The parent gets a row per task: key, ok, runId and the reply or error. One failed child does not
 // fail the others.
-// - At most `concurrency` children run at once (default 3: more parallel launches fail on the server).
-// - A launch that fails on the ssh socket or the pi-subagents bridge is tried once more; those two
-//   errors are transient.
+// - At most `concurrency` children run at once (default 3).
+// - A launch that fails to start the pi-subagents bridge is tried once more; that error is transient.
 // - A long reply is cut to its start and end, so it does not sit in the parent's context for the rest
 //   of the session. The whole reply stays in the child's run: subagent({ action: "status", id: runId }).
 // - A child has no time limit: a build can take hours. pi-subagents has no "off", so each child gets
@@ -16,7 +15,7 @@
 const tasks = args.tasks;
 if (!Array.isArray(tasks) || tasks.length === 0) throw new Error("fan-out needs args.tasks: [{ key, agent, task, cwd? }, ...]");
 const concurrency = Math.max(1, Math.min(Number(args.concurrency) || 3, tasks.length));
-const TRANSIENT = /SSH StreamLocal forwarding did not create its local socket|did not start the pi-subagents bridge/;
+const TRANSIENT = /did not start the pi-subagents bridge/;
 const HEAD = 4000;
 const TAIL = 2000;
 const NO_DEADLINE = 2147483647;

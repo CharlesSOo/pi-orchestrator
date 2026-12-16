@@ -1,62 +1,38 @@
 // Pure logic behind the orchestrator extension: the folder's config and the rules text. No I/O here.
 
-/** One place work can happen. */
-export interface Place {
-  /** Folder that holds the projects there. */
-  root: string;
-  /** ssh host for commands the orchestrator runs there itself. Not for this machine. */
-  ssh?: string;
-  /** Anything else that bears on choosing this place, in a sentence. */
-  note?: string;
-}
-
 /**
- * `orchestrator.json` in an orchestrator folder: the places work can happen. A key is the name
- * the orchestrator passes as `machine` (a pi-subagents machine and Rex host label); `local` is
- * this machine.
+ * `orchestrator.json` in an orchestrator folder. All work happens on this machine: `root` is the
+ * folder that holds its projects, `note` anything else that bears on the work, in a sentence.
  */
 export interface Config {
-  places: Record<string, Place>;
+  root: string;
+  note?: string;
 }
-
-export const LOCAL = "local";
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isText = (v: unknown): v is string => typeof v === "string" && v !== "";
 
 export function parseConfig(json: string): Config {
   const raw: unknown = JSON.parse(json);
-  if (!isObject(raw) || !isObject(raw.places) || Object.keys(raw.places).length === 0) {
-    throw new Error(`orchestrator.json needs "places": at least one of { "<name>": { "root": "..." } }`);
-  }
-  const places: Record<string, Place> = {};
-  for (const [name, value] of Object.entries(raw.places)) {
-    if (!isObject(value) || !isText(value.root)) throw new Error(`orchestrator.json: place "${name}" is missing "root"`);
-    for (const key of ["ssh", "note"] as const) {
-      if (value[key] !== undefined && !isText(value[key])) throw new Error(`orchestrator.json: place "${name}" has an empty or non-text "${key}"`);
-    }
-    if (name === LOCAL && value.ssh !== undefined) throw new Error(`orchestrator.json: "local" is this machine and takes no "ssh"`);
-    places[name] = { root: value.root, ...(value.ssh ? { ssh: value.ssh as string } : {}), ...(value.note ? { note: value.note as string } : {}) };
-  }
-  return { places };
+  if (!isObject(raw)) throw new Error(`orchestrator.json needs { "root": "<folder that holds the projects>" }`);
+  if ("places" in raw) throw new Error(`orchestrator.json: "places" is gone; everything runs on this machine, so give { "root", "note" } directly`);
+  if (!isText(raw.root)) throw new Error(`orchestrator.json is missing "root"`);
+  if (raw.note !== undefined && !isText(raw.note)) throw new Error(`orchestrator.json has an empty or non-text "note"`);
+  return { root: raw.root, ...(raw.note ? { note: raw.note as string } : {}) };
 }
 
 const TODO_RULE =
   "- Keep the run on the todo list (`todo_write`): one item per piece of work, updated when an agent starts, finishes or fails. It is how I see what you are doing.\n";
 
-function placeLine(name: string, p: Place): string {
-  const where = name === LOCAL ? "`local`, this machine" : `\`${name}\``;
-  const ssh = p.ssh ? ` Quick commands there: \`ssh ${p.ssh}\`.` : "";
-  const note = p.note ? ` ${p.note.replace(/\s*$/, "").replace(/([^.!?])$/, "$1.")}` : "";
-  return `- ${where}: projects are folders under \`${p.root}\`.${ssh}${note}`;
+function whereLine(c: Config): string {
+  const note = c.note ? ` ${c.note.replace(/\s*$/, "").replace(/([^.!?])$/, "$1.")}` : "";
+  return `Projects are folders under \`${c.root}\`.${note}`;
 }
 
-/** The rules for one folder: `template` with its places, the package's own paths and the optional parts filled in. */
+/** The rules for one folder: `template` with its project folder, the package's own paths and the optional parts filled in. */
 export function renderRules(template: string, config: Config, env: { packageDir: string; hasTodo: boolean }): string {
   const values: Record<string, string> = {
-    places: Object.entries(config.places)
-      .map(([name, p]) => placeLine(name, p))
-      .join("\n"),
+    where: whereLine(config),
     package: env.packageDir,
     todo: env.hasTodo ? TODO_RULE : "",
   };

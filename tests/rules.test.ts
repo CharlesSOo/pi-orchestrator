@@ -3,32 +3,25 @@ import { readFileSync } from "node:fs";
 import { parseConfig, renderRules } from "../src/rules.ts";
 
 const template = readFileSync(new URL("../rules/orchestrator.md", import.meta.url), "utf8");
-const config = {
-  places: {
-    local: { root: "/Users/me/code", note: "Has the browser" },
-    box: { root: "/srv/code", ssh: "box-dev" },
-  },
-};
+const config = { root: "/home/me/code", note: "Has the browser" };
 const env = { packageDir: "/pkg", hasTodo: false };
 
-test("parseConfig accepts places with a root, and optional ssh and note", () => {
+test("parseConfig accepts a root and an optional note", () => {
   expect(parseConfig(JSON.stringify(config))).toEqual(config);
+  expect(parseConfig(JSON.stringify({ root: "/r" }))).toEqual({ root: "/r" });
 });
 
 test("parseConfig names what is missing or malformed", () => {
-  expect(() => parseConfig("{}")).toThrow('"places"');
-  expect(() => parseConfig(JSON.stringify({ places: {} }))).toThrow('"places"');
-  expect(() => parseConfig(JSON.stringify({ places: { box: { ssh: "x" } } }))).toThrow('place "box" is missing "root"');
-  expect(() => parseConfig(JSON.stringify({ places: { box: { root: "/r", note: "" } } }))).toThrow('"note"');
-  expect(() => parseConfig(JSON.stringify({ places: { local: { root: "/r", ssh: "me" } } }))).toThrow('takes no "ssh"');
-  expect(() => parseConfig("[]")).toThrow('"places"');
+  expect(() => parseConfig("{}")).toThrow('missing "root"');
+  expect(() => parseConfig(JSON.stringify({ root: "/r", note: "" }))).toThrow('"note"');
+  expect(() => parseConfig(JSON.stringify({ places: { local: { root: "/r" } } }))).toThrow('"places" is gone');
+  expect(() => parseConfig("[]")).toThrow('"root"');
 });
 
 test("the shipped template renders with no placeholder left", () => {
   const text = renderRules(template, config, env);
   expect(text).not.toContain("{{");
-  expect(text).toContain("- `local`, this machine: projects are folders under `/Users/me/code`. Has the browser.");
-  expect(text).toContain("- `box`: projects are folders under `/srv/code`. Quick commands there: `ssh box-dev`.");
+  expect(text).toContain("Projects are folders under `/home/me/code`. Has the browser.");
   expect(text).toContain("/pkg/workflows/fan-out.js");
   expect(text).toContain("/pkg/bin/close-child-tabs");
   expect(text).toContain("**Stay answerable.**");
@@ -41,8 +34,8 @@ test("building always goes to a worker with a brief file, in a Rex tab", () => {
   expect(text).toContain("Do not make such a change yourself");
   expect(text).toContain("`subagent` is the only way work reaches a project");
   expect(text).toContain("`briefs/<short-name>.md`");
-  expect(text).toContain("with `machine` set, on this machine too");
-  expect(text.match(/options: \{ machine: "<place>", context: "fresh" \}/g)).toHaveLength(2);
+  expect(text).toContain('with `machine: "local"`');
+  expect(text.match(/options: \{ machine: "local", context: "fresh" \}/g)).toHaveLength(2);
   expect(text).not.toContain("worktree: true");
 });
 
@@ -62,6 +55,15 @@ test("there is one way to start an agent, and Rex sessions are left to the rex s
   expect(text).toContain("the `rex` skill (or `rex skill show`)");
   // It sits in the list of ways, before the next paragraph.
   expect(text.indexOf("**A Rex session I can open**")).toBeLessThan(text.indexOf("**Stay answerable.**"));
+});
+
+test("everything runs on this machine: no other place, ssh host or remote Rex session", () => {
+  const text = renderRules(template, config, env);
+  expect(text).toContain("**This machine.** All work happens here");
+  expect(text).toContain("never with `-S` or on another host");
+  for (const gone of ["{{places}}", "<place>", "ssh", "scp", "rex forward", "another machine uses", "subagents` session"]) {
+    expect(text).not.toContain(gone);
+  }
 });
 
 test("a worker has no time limit, in the rules and in fan-out", () => {

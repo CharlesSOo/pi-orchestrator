@@ -2,6 +2,10 @@
 
 I changed no files. The diff at the end is a proposal only.
 
+> **Superseded in part (3.0.0, 2026-12-16):** the `allthings` / `allthings-dev` server and every
+> remote machine are no longer used. Everything runs on one machine, so findings and hunks that run
+> commands over `ssh allthings-dev` no longer apply as written.
+
 ## Scope, targets, assumptions
 
 - **Project root:** `/Users/charles/Code/pi-rex-workers`. The audit covers `shared/` and `personal/` only. I did not read or search `README.md`, `PLAN.md`, `tests/`, the root `package.json` or `el/` (`el/` was excluded by you). That means callers, tests and docs in those places were not checked.

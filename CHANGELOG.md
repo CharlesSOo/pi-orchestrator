@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.0.0] - 2026-12-16
+
+Everything runs on one machine. The `allthings` server is no longer used.
+
+- The rules no longer list places or other machines. Every worker, scout, reviewer and Rex session
+  starts on this machine: subagents with `machine: "local"`, Rex sessions never with `-S`. The
+  `ssh`, `scp` and `rex forward open` advice and the per-machine quota rule are gone.
+- `orchestrator.json` is now `{ "root", "note" }`. The old `places` form is rejected with a message.
+- `bin/close-child-tabs` and `bin/usage-report` lost their ssh-host argument.
+- `fan-out` no longer retries on the ssh socket error, which only a remote machine raised.
+
 ## [2.2.4] - 2026-12-15
 
 Tabs are named after the work in them.

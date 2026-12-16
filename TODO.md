@@ -23,7 +23,7 @@ section listing what is not built. Nothing below "Build next" starts until Charl
 | Installable by anybody, no "only in this folder" | **Not yet.** The READMEs say it; the code still switches on only in a folder with an `orchestrator.json`. This repository is private and holds working notes. |
 | Sub-sessions managed like subagents | **Partly.** Start, wake, report, follow-up and close work. The action names differ from `subagent`, there is no status for one sub-session, and a row shows no model or activity. |
 | The orchestrator package requires the sub-session plugin, which also works alone | Done. Installing both side by side would register the tool twice. |
-| Works on the server | Untried: the server's Claude limit is out until 08:00 UTC. |
+| Works on the server | Moot since 3.0.0 (2026-12-16): everything runs on el-vps, the one machine in use. Multi-machine support and `allthings` are gone. |
 | Enrich Layer kept apart, with its own config | Done. That area has no Antigravity plugin installed. |
 | Only Pi and Rex | Done: Herdr and the Rex worker tools are gone. |
 
@@ -567,15 +567,15 @@ Layers:
       to the client's customers, so an agent working there could send by mistake; only an instruction
       tells it not to. Fine to leave while no agent works in that folder.
 
-### Check on the server (after 08:00 UTC, when its Claude limit resets)
+### Check on this machine
 
-- [ ] After 08:00 UTC (server Claude limit resets): run one worker and one reviewer on `allthings`,
-      and one scout from the Enrich Layer orchestrator.
-- [ ] A sub-session on `allthings`, with the report copied back by `rex cp`.
+(2026-12-16, 3.0.0: the `allthings` checks are dropped; there is one machine now.)
+
+- [ ] Run one worker, one reviewer and one scout from the Enrich Layer orchestrator.
 - [ ] Try it on a real run: a slow command and a Rex session running, a question asked meanwhile,
       both wakes arriving. Also watch the orchestrator keep its steps on the todo list.
-- [ ] Retest the fan-out limit of 3 when the server is idle.
-- [ ] 2026-12-16: `bin/usage-report 7` here and with `allthings-dev`, against
+- [ ] Retest the fan-out limit of 3 when the machine is idle.
+- [ ] 2026-12-16: `bin/usage-report 7` here, against
       `docs/baseline-2026-12-09.md`.
 
 ### Clean up

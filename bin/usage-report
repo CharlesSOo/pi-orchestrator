@@ -2,7 +2,6 @@
 """Token use of Pi sessions, grouped by the folder they ran in.
 
   usage-report [DAYS]              sessions on this machine, last DAYS days (default 14)
-  usage-report [DAYS] SSH_HOST     the same on another machine, e.g. allthings-dev
 
 Reads the session files under $PI_CODING_AGENT_DIR (default ~/.pi/agent). A turn is one assistant
 message. "ctx/turn" is what the model read per turn (input + cache read + cache write): on a
@@ -13,7 +12,6 @@ import collections
 import glob
 import json
 import os
-import subprocess
 import sys
 import time
 
@@ -52,8 +50,7 @@ def main():
     args = sys.argv[1:]
     days = int(args.pop(0)) if args and args[0].isdigit() else 14
     if args:
-        with open(__file__) as f:
-            sys.exit(subprocess.run(["ssh", args[0], "python3", "-", str(days)], stdin=f).returncode)
+        sys.exit("usage: usage-report [DAYS]")
     groups = collect(days)
     total = collections.Counter()
     for g in groups.values():
