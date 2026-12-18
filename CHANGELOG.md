@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.3.1] - 2026-12-18
+
+- `rex-session.ts` replaces a `REX_SESSION` that is only the pane's own session (what 3.1 and
+  earlier set), so `/reload` in a running orchestrator moves new workers to "Agent sessions".
+
 ## [3.3.0] - 2026-12-18
 
 A worker asks instead of stopping, and every finish is reported.
