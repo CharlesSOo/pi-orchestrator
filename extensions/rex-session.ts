@@ -1,12 +1,39 @@
-// rex-session: Rex gives a pane REX_BLOCK and REX_SERVER but not REX_SESSION. pi-subagents needs REX_SESSION
-// for `machine: "local"` (a child Pi in a new tab of this Rex session), so set it to the session this pane is in.
+// rex-session: pi-subagents opens a `machine: "local"` child in a new tab of the Rex session named by REX_SESSION.
+// Rex gives a pane REX_BLOCK but not REX_SESSION, so set it here to the shared session labelled "Agent sessions"
+// (created when missing), so every orchestrator's workers land in one place instead of in the orchestrator's own
+// session. A REX_SESSION already in the environment is kept. `rex window rename` without a window still renames the
+// pane's own tab (it follows REX_BLOCK), so the orchestrator naming its tab is unaffected.
 import { execFileSync } from "node:child_process";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
+export const AGENTS_SESSION_LABEL = "Agent sessions";
+
+type Rex = (args: string[]) => string;
+
+/** The oldest session labelled `label` (Rex ids are time-ordered), creating one when there is none. */
+export function agentsSession(rex: Rex, label = AGENTS_SESSION_LABEL): string | undefined {
+  const find = () => {
+    const listed = JSON.parse(rex(["ls", "--json"]));
+    const sessions: { session_id?: string; label?: string }[] = Array.isArray(listed) ? listed : listed.sessions ?? [];
+    return sessions.filter((s) => s.label === label && typeof s.session_id === "string").map((s) => s.session_id!).sort()[0];
+  };
+  const found = find();
+  if (found) return found;
+  rex(["new", label, "--window", "idle", "--json"]);
+  return find();
+}
+
 export default function (_pi: ExtensionAPI) {
   if (!process.env.REX_BLOCK || process.env.REX_SESSION) return;
+  const rex: Rex = (args) => execFileSync("rex", args, { encoding: "utf8", timeout: 5000 });
   try {
-    const who = JSON.parse(execFileSync("rex", ["whoami", "--json"], { encoding: "utf8", timeout: 3000 }));
+    const session = agentsSession(rex);
+    if (session) { process.env.REX_SESSION = session; return; }
+  } catch {
+    // Fall through to this pane's own session.
+  }
+  try {
+    const who = JSON.parse(rex(["whoami", "--json"]));
     if (typeof who.session_id === "string") process.env.REX_SESSION = who.session_id;
   } catch {
     // Not in Rex, or Rex is unreachable: `machine: "local"` then reports that itself.

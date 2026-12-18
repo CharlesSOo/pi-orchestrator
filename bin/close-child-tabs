@@ -1,15 +1,22 @@
 #!/usr/bin/env bash
 # Close the tabs that finished pi-subagents children leave open (each holds an idle Pi): every tab
-# labelled subagent-* in this Rex session.
-# Run only when no child is still working: it ends every child in those tabs.
+# labelled subagent-* in the shared Rex session "Agent sessions" (or $REX_SESSION when it is set).
+# Run only when no child is still working: it ends every child in those tabs, from every orchestrator.
 set -euo pipefail
 
-[ $# -eq 0 ] || { echo "usage: close-child-tabs (no arguments; it works on this Rex session)" >&2; exit 2; }
-[ -n "${REX_BLOCK:-}" ] || { echo "close-child-tabs: not in a Rex pane (REX_BLOCK is not set)" >&2; exit 1; }
+[ $# -eq 0 ] || { echo "usage: close-child-tabs (no arguments; it works on the \"Agent sessions\" Rex session)" >&2; exit 2; }
 
-python3 - "$REX_BLOCK" <<'EOF'
+python3 - "${REX_SESSION:-}" <<'EOF'
 import json, subprocess, sys
 session = sys.argv[1]
+if not session:
+    listed = json.loads(subprocess.check_output(["rex", "ls", "--json"]))
+    sessions = listed if isinstance(listed, list) else listed.get("sessions", [])
+    ids = sorted(s["session_id"] for s in sessions if s.get("label") == "Agent sessions")
+    if not ids:
+        print("close-child-tabs: there is no \"Agent sessions\" Rex session; nothing to close")
+        sys.exit(0)
+    session = ids[0]
 windows = json.loads(subprocess.check_output(["rex", "session", "inspect", session, "--json"])).get("windows", [])
 closed = 0
 for w in windows:

@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.2.0] - 2026-12-18
+
+Workers open in one shared Rex session, "Agent sessions", not in the orchestrator's session.
+
+- `extensions/rex-session.ts` points `REX_SESSION` at the session labelled "Agent sessions"
+  (the oldest one if there are several; created when there is none), falling back to the pane's
+  own session if Rex cannot be asked. A `REX_SESSION` already set is kept. The orchestrator's
+  `rex window rename` still renames its own tab, because it follows `REX_BLOCK`.
+- `bin/close-child-tabs` works on "Agent sessions", so it also closes other orchestrators'
+  `subagent-*` tabs; the rules say to run it only when asked and nothing is running.
+
 ## [3.1.1] - 2026-12-18
 
 - **Which model** now says the orchestrator's own model is never passed on: it can change during

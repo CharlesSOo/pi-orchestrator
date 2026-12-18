@@ -50,7 +50,8 @@ machine.
   once it has finished. A new worker is for a new job.
 - **Starting a worker.** The brief is a markdown file under `briefs/` in the orchestrator folder.
   The worker is always started with `machine: "local"`, so it is a Pi of its own in a new tab of
-  the orchestrator's Rex session.
+  the shared Rex session "Agent sessions" (created when missing). The orchestrator's own Rex
+  session holds only the orchestrator.
 - **Which model.** No `model` on the call, so each agent runs on the model in Pi's settings. A
   model you name is used for that job only and does not carry over.
 - **A Rex session you can open** and type into, only when you ask for one: the model starts it
@@ -126,13 +127,13 @@ your `AGENTS.md`:
 
 ```
 extensions/orchestrator.ts   adds the rules to the system prompt
-extensions/rex-session.ts    sets REX_SESSION, which machine: "local" subagents need
+extensions/rex-session.ts    points REX_SESSION at "Agent sessions", where machine: "local" subagents open
 rules/orchestrator.md        the rules text
 src/rules.ts                 rendering the rules (tests/rules.test.ts)
 agents/reviewer.md           the reviewer
 agents/shell.md              the background command runner
 workflows/fan-out.js         several subagents at once
-bin/close-child-tabs         closes the idle tabs finished subagents leave open
+bin/close-child-tabs         closes the subagent-* tabs in "Agent sessions"
 bin/usage-report             token use per session folder on this machine
 ```
 

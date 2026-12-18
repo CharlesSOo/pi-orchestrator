@@ -37,6 +37,7 @@ test("building always goes to a worker with a brief file, in a Rex tab", () => {
   expect(text).toContain('with `machine: "local"`');
   expect(text.match(/options: \{ machine: "local", context: "fresh" \}/g)).toHaveLength(2);
   expect(text).not.toContain("worktree: true");
+  expect(text).toContain('in a new tab of the shared Rex session "Agent sessions"');
 });
 
 test("the orchestrator plans, waits, reviews and writes new information to the worker that has the job", () => {
