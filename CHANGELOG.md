@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.1.1] - 2026-12-18
+
+- **Which model** now says the orchestrator's own model is never passed on: it can change during
+  a session, and workers stay on the model in settings unless the user names one for the job.
+
 ## [3.1.0] - 2026-12-18
 
 A model named for one job stays with that job.

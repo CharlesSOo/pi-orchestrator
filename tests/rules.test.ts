@@ -52,6 +52,7 @@ test("a model is passed only for the job it was named for", () => {
   const text = renderRules(template, config, env);
   expect(text).toContain("**Which model.** Leave `model` out of the call");
   expect(text).toContain("does not carry over to later jobs");
+  expect(text).toContain("Your own model can change during a session; that is never a reason to pass it");
   expect(text).not.toMatch(/subagent\(\{[^}]*model:/);
 });
 
