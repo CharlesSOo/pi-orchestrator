@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.4.0] - 2026-12-18
+
+- `rex-session.ts` sets up the Rex sidebar the first time Pi starts in an orchestrator folder on a
+  machine: the orchestrator's session is labelled "Orchestrator Workspace" and moved to the top,
+  "Agent sessions" goes right under it, and every connected Rex app shows "Agent sessions"
+  collapsed. A marker file (`~/.pi/agent/pi-orchestrator/rex-sidebar-set-up`) keeps it to once.
+  Each step is best effort; an older Rex or app skips it.
+- New command `/rex-sidebar` does the same setup again on demand.
+
 ## [3.3.1] - 2026-12-18
 
 - `rex-session.ts` replaces a `REX_SESSION` that is only the pane's own session (what 3.1 and

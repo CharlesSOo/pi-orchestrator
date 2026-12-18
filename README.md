@@ -52,6 +52,10 @@ machine.
   The worker is always started with `machine: "local"`, so it is a Pi of its own in a new tab of
   the shared Rex session "Agent sessions" (created when missing). The orchestrator's own Rex
   session holds only the orchestrator.
+- **The Rex sidebar.** The first time Pi starts in an orchestrator folder on a machine, its session
+  is labelled "Orchestrator Workspace" and moved to the top, with "Agent sessions" right under it,
+  collapsed in every connected Rex app. After that the sidebar is yours to arrange; `/rex-sidebar`
+  does the setup again.
 - **Which model.** No `model` on the call, so each agent runs on the model in Pi's settings. A
   model you name is used for that job only and does not carry over.
 - **Questions and reports.** A worker with a question asks with `contact_supervisor` and waits,
@@ -131,7 +135,8 @@ your `AGENTS.md`:
 
 ```
 extensions/orchestrator.ts   adds the rules to the system prompt
-extensions/rex-session.ts    points REX_SESSION at "Agent sessions", where machine: "local" subagents open
+extensions/rex-session.ts    points REX_SESSION at "Agent sessions", where machine: "local" subagents open,
+                             and sets up the sidebar (tests/rex-session.test.ts)
 rules/orchestrator.md        the rules text
 src/rules.ts                 rendering the rules (tests/rules.test.ts)
 agents/reviewer.md           the reviewer
