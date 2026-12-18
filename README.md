@@ -51,6 +51,8 @@ machine.
 - **Starting a worker.** The brief is a markdown file under `briefs/` in the orchestrator folder.
   The worker is always started with `machine: "local"`, so it is a Pi of its own in a new tab of
   the orchestrator's Rex session.
+- **Which model.** No `model` on the call, so each agent runs on the model in Pi's settings. A
+  model you name is used for that job only and does not carry over.
 - **A Rex session you can open** and type into, only when you ask for one: the model starts it
   with Rex's own skill and does not track it.
 - **Stay answerable.** A message you type reaches the model only between tool calls, so it never

@@ -48,6 +48,13 @@ test("the orchestrator plans, waits, reviews and writes new information to the w
   expect(text.indexOf("**New information.**")).toBeLessThan(text.indexOf("**Stay answerable.**"));
 });
 
+test("a model is passed only for the job it was named for", () => {
+  const text = renderRules(template, config, env);
+  expect(text).toContain("**Which model.** Leave `model` out of the call");
+  expect(text).toContain("does not carry over to later jobs");
+  expect(text).not.toMatch(/subagent\(\{[^}]*model:/);
+});
+
 test("there is one way to start an agent, and Rex sessions are left to the rex skill", () => {
   const text = renderRules(template, config, env);
   expect(text).not.toContain("subsession");

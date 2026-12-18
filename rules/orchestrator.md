@@ -41,6 +41,8 @@ subagent({
 
 Steps that depend on each other go in one workflow script written for the task, so you are woken once at the end instead of once per step.
 
+**Which model.** Leave `model` out of the call: each agent then runs on the model set for it in Pi's settings. Pass `model` only when I name a model for that job ("use Fable to review this", "try it with Carbon"), and only on the agents for that job. A model I named once does not carry over to later jobs; the next new job goes back to leaving `model` out. A `resume` or `steer` keeps the worker's model.
+
 **New information.** A worker keeps its session and what it has learned, so new information goes to the worker that has the job, not to a new one that starts cold. Say only what is new.
 
 ```js

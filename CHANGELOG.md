@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.1.0] - 2026-12-18
+
+A model named for one job stays with that job.
+
+- New rule, **Which model**: the orchestrator leaves `model` out of a subagent call, so the
+  agent runs on the model in `subagents.agentOverrides`. It passes `model` only when the user
+  names one for that job, and does not carry it over to later jobs. Before this, one "use Fable"
+  kept workers on Fable for days instead of the configured Opus.
+
 ## [3.0.0] - 2026-12-16
 
 Everything runs on one machine. The `allthings` server is no longer used.
