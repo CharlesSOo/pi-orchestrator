@@ -49,6 +49,16 @@ test("the orchestrator plans, waits, reviews and writes new information to the w
   expect(text.indexOf("**New information.**")).toBeLessThan(text.indexOf("**Stay answerable.**"));
 });
 
+test("a worker asks with contact_supervisor and the orchestrator answers or asks me", () => {
+  const text = renderRules(template, config, env);
+  expect(text).toContain("**Questions from a worker.**");
+  expect(text).toContain('`contact_supervisor` (`reason: "need_decision"`) and waits');
+  expect(text).toContain('subagent_supervisor({ action: "reply"');
+  expect(text).toContain("do not end your run with a question");
+  expect(text).toContain("**Reporting to me.**");
+  expect(text.indexOf("**Questions from a worker.**")).toBeLessThan(text.indexOf("**Stay answerable.**"));
+});
+
 test("a model is passed only for the job it was named for", () => {
   const text = renderRules(template, config, env);
   expect(text).toContain("**Which model.** Leave `model` out of the call");

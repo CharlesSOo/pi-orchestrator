@@ -54,6 +54,10 @@ machine.
   session holds only the orchestrator.
 - **Which model.** No `model` on the call, so each agent runs on the model in Pi's settings. A
   model you name is used for that job only and does not carry over.
+- **Questions and reports.** A worker with a question asks with `contact_supervisor` and waits,
+  still running; the orchestrator answers with `subagent_supervisor`, or asks you first when the
+  answer needs your approval. When a worker finishes, the orchestrator is woken and tells you the
+  outcome in a line or two.
 - **A Rex session you can open** and type into, only when you ask for one: the model starts it
   with Rex's own skill and does not track it.
 - **Stay answerable.** A message you type reaches the model only between tool calls, so it never

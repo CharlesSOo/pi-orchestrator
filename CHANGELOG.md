@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.3.0] - 2026-12-18
+
+A worker asks instead of stopping, and every finish is reported.
+
+- New rule, **Questions from a worker**: a worker that needs a decision asks with
+  `contact_supervisor` (`need_decision`) and waits, still running. The orchestrator answers with
+  `subagent_supervisor` from what it knows, or asks the user first when the answer needs approval
+  or a fact only they have. Before this no worker used `contact_supervisor`; a question ended the
+  run and came back looking like a finish, and the answer needed a `resume`.
+- Briefs now tell the worker this, and that its final report is for done or failed only.
+- New rule, **Reporting to me**: on every finish the orchestrator gives the outcome in a line or two.
+
 ## [3.2.0] - 2026-12-18
 
 Workers open in one shared Rex session, "Agent sessions", not in the orchestrator's session.
