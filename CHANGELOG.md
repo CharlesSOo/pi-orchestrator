@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.4.1] - 2026-12-18
+
+- The Rex sidebar setup no longer renames, moves or collapses existing sessions. When Pi starts in
+  an orchestrator folder it only adds "Orchestrator Workspace" and "Agent sessions" if they are
+  missing, and collapses "Agent sessions" in each connected Rex app when it creates it. The marker
+  file is gone: there is nothing to do once both exist. `/rex-sidebar` does the same on demand.
+
 ## [3.4.0] - 2026-12-18
 
 - `rex-session.ts` sets up the Rex sidebar the first time Pi starts in an orchestrator folder on a

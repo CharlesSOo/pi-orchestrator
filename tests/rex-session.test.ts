@@ -1,8 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { agentsSession, setUpSidebar, setUpSidebarOnce } from "../extensions/rex-session.ts";
+import { agentsSession, setUpSidebar } from "../extensions/rex-session.ts";
 
 const list = (sessions: { session_id: string; label: string }[]) => JSON.stringify({ sessions });
 
@@ -29,64 +26,45 @@ test("a missing \"Agent sessions\" session is created once", () => {
   expect(calls.filter((c) => c[0] === "new")).toEqual([["new", "Agent sessions", "--window", "idle", "--json"]]);
 });
 
-const fake = (sessions: { session_id: string; label: string }[], clients: object[] = []) => {
+const fake = (initial: { session_id: string; label: string }[], clients: object[] = []) => {
+  const sessions = [...initial];
   const calls: string[][] = [];
   const rex = (args: string[]) => {
     calls.push(args);
     if (args[0] === "ls") return list(sessions);
     if (args[0] === "client") return JSON.stringify({ clients });
+    if (args[0] === "new") sessions.push({ session_id: `session:new${sessions.length}`, label: args[1] });
     return "{}";
   };
   return { rex, calls };
 };
+const changes = (calls: string[][]) => calls.filter((c) => c[0] !== "ls" && c[0] !== "client");
 
-test("the sidebar puts \"Orchestrator Workspace\" first, \"Agent sessions\" under it, collapsed in each app", () => {
-  const { rex, calls } = fake(
-    [
-      { session_id: "session:00", label: "Notes" },
-      { session_id: "session:01", label: "Agent sessions" },
-      { session_id: "session:02", label: "Main" },
-    ],
-    [
-      { client_id: "client:mac", info: { kind: "app" } },
-      { client_id: "client:cli", info: { kind: "cli" } },
-    ],
-  );
-  setUpSidebar(rex, "session:02", "session:01");
-  expect(calls.filter((c) => c[0] !== "ls" && c[0] !== "client")).toEqual([
-    ["session", "rename", "session:02", "Orchestrator Workspace"],
-    ["session", "move", "session:02", "--index", "1"],
-    ["session", "move", "session:01", "--after", "session:02"],
-    ["-C", "client:mac", "do", "session.collapse", "session_id=session:01"],
+test("both sessions are added when missing, and the new \"Agent sessions\" is collapsed in each app", () => {
+  const { rex, calls } = fake([{ session_id: "session:00", label: "Management" }], [
+    { client_id: "client:mac", info: { kind: "app" } },
+    { client_id: "client:cli", info: { kind: "cli" } },
+  ]);
+  expect(setUpSidebar(rex)).toEqual(["Orchestrator Workspace", "Agent sessions"]);
+  expect(changes(calls)).toEqual([
+    ["new", "Orchestrator Workspace", "--window", "idle", "--json"],
+    ["new", "Agent sessions", "--window", "idle", "--json"],
+    ["-C", "client:mac", "do", "session.collapse", "session_id=session:new2"],
   ]);
 });
 
-test("a sidebar already in order is only collapsed, and a failing step does not stop the rest", () => {
-  const calls: string[][] = [];
-  const rex = (args: string[]) => {
-    calls.push(args);
-    if (args[0] === "ls") return list([
-      { session_id: "session:02", label: "Orchestrator Workspace" },
-      { session_id: "session:01", label: "Agent sessions" },
-    ]);
-    if (args[0] === "client") return JSON.stringify({ clients: [
-      { client_id: "client:old", info: { kind: "app" } },
-      { client_id: "client:mac", info: { kind: "app" } },
-    ] });
-    if (args[1] === "client:old") throw new Error("unknown action");
-    return "{}";
-  };
-  setUpSidebar(rex, "session:02", "session:01");
-  expect(calls.filter((c) => c[0] === "session")).toEqual([]);
-  expect(calls.filter((c) => c[0] === "-C").map((c) => c[1])).toEqual(["client:old", "client:mac"]);
+test("existing sessions are never renamed, moved or collapsed", () => {
+  const { rex, calls } = fake([
+    { session_id: "session:00", label: "Management" },
+    { session_id: "session:01", label: "Orchestrator Workspace" },
+    { session_id: "session:02", label: "Agent sessions" },
+  ], [{ client_id: "client:mac", info: { kind: "app" } }]);
+  expect(setUpSidebar(rex)).toEqual([]);
+  expect(changes(calls)).toEqual([]);
 });
 
-test("the sidebar is set up once: the marker file stops a second run", () => {
-  const marker = join(mkdtempSync(join(tmpdir(), "rex-sidebar-")), "nested", "done");
-  const { rex, calls } = fake([{ session_id: "session:02", label: "Main" }]);
-  expect(setUpSidebarOnce(rex, "session:02", "session:01", marker)).toBe(true);
-  expect(existsSync(marker)).toBe(true);
-  const before = calls.length;
-  expect(setUpSidebarOnce(rex, "session:02", "session:01", marker)).toBe(false);
-  expect(calls.length).toBe(before);
+test("only the missing one is added; an existing \"Agent sessions\" is left expanded", () => {
+  const { rex, calls } = fake([{ session_id: "session:02", label: "Agent sessions" }], [{ client_id: "client:mac", info: { kind: "app" } }]);
+  expect(setUpSidebar(rex)).toEqual(["Orchestrator Workspace"]);
+  expect(changes(calls)).toEqual([["new", "Orchestrator Workspace", "--window", "idle", "--json"]]);
 });
