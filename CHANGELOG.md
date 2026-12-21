@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.5.0] - 2026-12-21
+
+- The orchestrator closes a worker's tab once it has reported the outcome, with
+  `subagent_dismiss`; the run stays resumable. Idle tabs each held a Pi in memory, and on a busy
+  machine they piled up into gigabytes.
+- `bin/close-child-tabs` closes only tabs whose run has finished (from pi-subagents' pane journal
+  and run status) and leaves running, queued and paused workers open. New `--dry-run` lists what it
+  would close.
+
 ## [3.4.1] - 2026-12-18
 
 - The Rex sidebar setup no longer renames, moves or collapses existing sessions. When Pi starts in

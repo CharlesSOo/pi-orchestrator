@@ -31,7 +31,7 @@ There is no second package for the agents it starts: they run on the same machin
 | `reviewer` agent | May run checks, edits nothing, answers PASS or FAIL. |
 | `shell` agent | Runs a command in the background and wakes the session with its output and exit status. |
 | `fan-out` workflow | Several subagents at once: 3 at a time, one retry on a launch that failed for a passing reason, a row per task. |
-| Scripts | `bin/usage-report` (tokens per session folder) and `bin/close-child-tabs` (idle tabs that finished subagents leave). |
+| Scripts | `bin/usage-report` (tokens per session folder) and `bin/close-child-tabs` (tabs of finished subagents; running ones stay). |
 
 ## The rules
 
@@ -141,7 +141,7 @@ src/rules.ts                 rendering the rules (tests/rules.test.ts)
 agents/reviewer.md           the reviewer
 agents/shell.md              the background command runner
 workflows/fan-out.js         several subagents at once
-bin/close-child-tabs         closes the subagent-* tabs in "Agent sessions"
+bin/close-child-tabs         closes the subagent-* tabs of finished runs in "Agent sessions"
 bin/usage-report             token use per session folder on this machine
 ```
 

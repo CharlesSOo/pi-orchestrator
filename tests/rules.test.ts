@@ -24,6 +24,7 @@ test("the shipped template renders with no placeholder left", () => {
   expect(text).toContain("Projects are folders under `/home/me/code`. Has the browser.");
   expect(text).toContain("/pkg/workflows/fan-out.js");
   expect(text).toContain("/pkg/bin/close-child-tabs");
+  expect(text).toContain('subagent_dismiss({ ids: ["<run id>"] })');
   expect(text).toContain("**Stay answerable.**");
   expect(text).toContain('agent: "shell"');
 });
