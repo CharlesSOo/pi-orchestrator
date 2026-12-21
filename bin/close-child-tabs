@@ -3,7 +3,8 @@
 # $REX_SESSION when it is set), from every orchestrator. A tab is closed only when pi-subagents' pane journal
 # names its run and that run's status is finished (complete, failed, partial, stopped or rejected). Running,
 # queued and paused runs, and tabs pi-subagents did not place, are left open. A closed run stays resumable:
-# `resume` reopens its saved session in a new tab.
+# `resume` reopens its saved session in a new tab, and each closed tab is logged with the command that reopens it by
+# hand to ~/.pi/agent/pi-orchestrator/closed-tabs.log.
 #   --dry-run   list what would be closed, close nothing
 set -euo pipefail
 
@@ -28,6 +29,48 @@ agent_dir = os.environ.get("PI_CODING_AGENT_DIR") or os.path.expanduser("~/.pi/a
 journal_dir = os.path.join(agent_dir, "pi-subagents", "herdr-run-journal")
 temp_root = os.environ.get("PI_SUBAGENTS_TEMP_ROOT", "").strip() or os.path.join(tempfile.gettempdir(), f"pi-subagents-uid-{os.getuid()}")
 runs_dir = os.path.join(temp_root, "async-subagent-runs")
+log_path = os.path.join(agent_dir, "pi-orchestrator", "closed-tabs.log")
+
+def stamp(uuid):
+    # Rex block ids and Pi session ids are UUIDv7: the first 48 bits are the creation time in milliseconds.
+    return int(uuid.replace("-", "")[:12], 16)
+
+def session_file(record, label):
+    # Newer records name the transcript. Otherwise it is a session the pane's Pi created in its cwd's session folder
+    # within a minute after Rex created the pane: the nearest one that names the tab (a worker renames its tab to its
+    # label first thing), else the nearest one.
+    named = record.get("sessionFile")
+    if named and os.path.isfile(named) and os.path.getsize(named) > 0:
+        return named
+    identity = record.get("identity", {})
+    cwd, pane = identity.get("cwd"), identity.get("paneId", "").removeprefix("block:")
+    if not cwd or not pane:
+        return None
+    folder = os.path.join(agent_dir, "sessions", "--" + cwd.strip("/").replace("/", "-") + "--")
+    created = stamp(pane)
+    candidates = []
+    for path in glob.glob(os.path.join(folder, "*_*.jsonl")):
+        try:
+            delay = stamp(os.path.basename(path).rsplit("_", 1)[1]) - created
+        except ValueError:
+            continue
+        if 0 <= delay <= 60_000:
+            candidates.append((delay, path))
+    for _, path in sorted(candidates):
+        try:
+            if label in open(path, encoding="utf-8", errors="replace").read():
+                return path
+        except OSError:
+            continue
+    return min(candidates)[1] if candidates else None
+
+def log_closed(label, record, run, state):
+    os.makedirs(os.path.dirname(log_path), exist_ok=True)
+    cwd = record.get("identity", {}).get("cwd") or record.get("machine", {}).get("cwd") or "~"
+    file = session_file(record, label)
+    reopen = f"cd {cwd} && pi --session {file}" if file else f"subagent_resume {run} from its orchestrator (no transcript file found)"
+    with open(log_path, "a") as log:
+        log.write(f"{time.strftime('%Y-%m-%d %H:%M')}\t{label}\t{state}\trun {run}\t{reopen}\n")
 
 journal = {}  # pane block id -> (journal file, record)
 for path in glob.glob(os.path.join(journal_dir, "*.json")):
@@ -60,7 +103,9 @@ windows = {w["window_id"]: w for w in rex("session", "inspect", session, "--json
 blocks = rex("block", "ls", "-s", session, "--json", "--short=false")
 blocks = blocks if isinstance(blocks, list) else blocks.get("blocks", [])
 
+# A tab can hold more than one placed pane: close it only when every placed pane in it has finished.
 closed = kept = 0
+plan = {}  # window id -> [(journal file, record, run, state)]
 for block in blocks:
     window = windows.get(block.get("window_id"))
     if not window or not (window.get("label") or "").startswith("subagent-"):
@@ -77,11 +122,26 @@ for block in blocks:
         print(f"keep   {label}: run {run[:8]} is {state or 'unknown'}")
         kept += 1
         continue
-    print(f"close  {label}: run {run[:8]} is {state}")
+    plan.setdefault(window["window_id"], []).append((path, record, run, state))
+
+kept_windows = {b.get("window_id") for b in blocks if b.get("window_id") in plan and b["block_id"] not in journal}
+for window_id, panes in plan.items():
+    label = windows[window_id]["label"]
+    if window_id in kept_windows:
+        print(f"keep   {label}: the tab also holds a pane pi-subagents did not place")
+        kept += 1
+        continue
+    print(f"close  {label}: " + ", ".join(f"run {run[:8]} is {state}" for _, _, run, state in panes))
+    for _, record, _, _ in panes:
+        print(f"       transcript: {session_file(record, label) or 'not found'}")
     if not dry:
-        subprocess.run(["rex", "api", "call", "-s", session, "session.close_window", json.dumps({"window_id": window["window_id"]})],
-                       check=True, stdout=subprocess.DEVNULL)
-        json.dump({**record, "state": "closed", "updatedAt": int(time.time() * 1000)}, open(path, "w"))
+        result = subprocess.run(["rex", "api", "call", "-s", session, "session.close_window", json.dumps({"window_id": window_id})],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        if result.returncode not in (0, 3):  # 3: the tab is already gone
+            sys.exit(f"close-child-tabs: closing {label} failed (rex exit {result.returncode}): {result.stderr.strip()}")
+        for path, record, run, state in panes:
+            log_closed(label, record, run, state)
+            json.dump({**record, "state": "closed", "updatedAt": int(time.time() * 1000)}, open(path, "w"))
     closed += 1
-print(f"{'would close' if dry else 'closed'} {closed} tabs, kept {kept}")
+print(f"{'would close' if dry else 'closed'} {closed} tabs, kept {kept}" + ("" if dry or not closed else f"; reopen commands in {log_path}"))
 EOF

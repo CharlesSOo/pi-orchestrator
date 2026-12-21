@@ -6,8 +6,10 @@
   `subagent_dismiss`; the run stays resumable. Idle tabs each held a Pi in memory, and on a busy
   machine they piled up into gigabytes.
 - `bin/close-child-tabs` closes only tabs whose run has finished (from pi-subagents' pane journal
-  and run status) and leaves running, queued and paused workers open. New `--dry-run` lists what it
-  would close.
+  and run status) and leaves running, queued and paused workers open, closes a tab with several
+  panes once, and treats a tab that is already gone as closed. New `--dry-run` lists what it would
+  close with each transcript. Every closed tab is logged with the command that reopens it,
+  `cd <cwd> && pi --session <file>`, to `~/.pi/agent/pi-orchestrator/closed-tabs.log`.
 
 ## [3.4.1] - 2026-12-18
 
