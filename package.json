@@ -1,6 +1,6 @@
 {
   "name": "pi-orchestrator",
-  "version": "3.6.0",
+  "version": "3.7.0",
   "private": true,
   "type": "module",
   "description": "Orchestrator rules for Pi: hand project work to pi-subagents children with the fewest agents and turns",
@@ -10,7 +10,8 @@
   "pi": {
     "extensions": [
       "./extensions/orchestrator.ts",
-      "./extensions/rex-session.ts"
+      "./extensions/rex-session.ts",
+      "./extensions/worker-timing.ts"
     ],
     "subagents": {
       "agents": [

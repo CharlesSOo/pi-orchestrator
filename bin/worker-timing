@@ -1,0 +1,35 @@
+#!/usr/bin/env node
+// Where a worker's time went: model, tools by kind, idle, and its three slowest commands.
+//   worker-timing <run id | session.jsonl> [--since <iso time>]
+// A run id (or the start of one) covers that run only; a session file covers all of it.
+import { existsSync, readFileSync } from "node:fs";
+import { parseArgs } from "node:util";
+import { findRun, readStatus, runTimings } from "../src/worker-runs.ts";
+import { timeBreakdown, timingTable } from "../src/worker-timing.ts";
+
+function fail(message) {
+  console.error(message);
+  process.exit(2);
+}
+
+const USAGE = "usage: worker-timing <run id | session.jsonl> [--since <iso time>]";
+let args;
+try { args = parseArgs({ allowPositionals: true, options: { since: { type: "string" } } }); } catch (error) { fail(`${error.message}\n${USAGE}`); }
+const [target, ...rest] = args.positionals;
+if (!target || rest.length) fail(USAGE);
+const since = args.values.since === undefined ? undefined : Date.parse(args.values.since);
+if (Number.isNaN(since)) fail(`not a time: ${args.values.since}`);
+
+try {
+  if (existsSync(target)) {
+    console.log(timingTable(timeBreakdown(readFileSync(target, "utf8"), { since })));
+  } else {
+    const status = readStatus(findRun(target));
+    if (!status) fail(`run ${target} has no readable status.json`);
+    const timings = runTimings(status, since);
+    if (!timings.length) fail(`run ${target} has no session file`);
+    console.log(timings.map(({ label, timing }) => `${label} (${status.runId}, ${status.state})\n${timingTable(timing)}`).join("\n\n"));
+  }
+} catch (error) {
+  fail(error.message);
+}

@@ -101,6 +101,7 @@ test("live iteration asks for the cheapest check per tweak, and Checking defers 
   expect(text).toContain("no browser check, screenshots, measurements, full test run or proof per tweak");
   expect(text).toContain("the tests run once, then");
   expect(text).toContain("more than about a minute without output");
+  expect(text).toContain("/bin/worker-timing <run id>`");
   expect(text).toContain("**Checking.** This is for a finished job; while I iterate live, see Live iteration.");
 });
 
@@ -111,4 +112,9 @@ test("the todo rule appears only when the todo tool is active", () => {
 
 test("an unknown placeholder is an error, not silent text", () => {
   expect(() => renderRules("{{nope}}", config, env)).toThrow("{{nope}}");
+});
+
+test("longCommandSeconds is optional and must be a number of seconds", () => {
+  expect(parseConfig(`{ "root": "/code", "longCommandSeconds": 0 }`)).toEqual({ root: "/code", longCommandSeconds: 0 });
+  expect(() => parseConfig(`{ "root": "/code", "longCommandSeconds": "60" }`)).toThrow("longCommandSeconds");
 });

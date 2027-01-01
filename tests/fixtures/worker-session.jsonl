@@ -1,0 +1,15 @@
+{"type": "session", "timestamp": "2027-01-01T10:00:00.000Z"}
+{"type": "message", "timestamp": "2027-01-01T10:00:00.000Z", "message": {"role": "user", "content": [{"type": "text", "text": "Read the brief"}]}}
+{"type": "message", "timestamp": "2027-01-01T10:00:10.000Z", "message": {"role": "assistant", "stopReason": "toolUse", "content": [{"type": "toolCall", "id": "a", "name": "read", "arguments": {"path": "/b.md"}}, {"type": "toolCall", "id": "b", "name": "bash", "arguments": {"command": "cd /app && bun test"}}]}}
+{"type": "message", "timestamp": "2027-01-01T10:00:40.000Z", "message": {"role": "toolResult", "toolCallId": "a", "toolName": "read", "content": []}}
+{"type": "message", "timestamp": "2027-01-01T10:00:40.000Z", "message": {"role": "toolResult", "toolCallId": "b", "toolName": "bash", "content": []}}
+{"type": "message", "timestamp": "2027-01-01T10:01:00.000Z", "message": {"role": "assistant", "stopReason": "toolUse", "content": [{"type": "toolCall", "id": "c", "name": "bash", "arguments": {"command": "node shot.cjs # playwright xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}]}}
+{"type": "message", "timestamp": "2027-01-01T10:07:08.000Z", "message": {"role": "toolResult", "toolCallId": "c", "toolName": "bash", "content": []}}
+{"type": "message", "timestamp": "2027-01-01T10:07:18.000Z", "message": {"role": "assistant", "stopReason": "stop", "content": [{"type": "text", "text": "Done"}]}}
+{"type": "session_info", "timestamp": "2027-01-01T10:10:00.000Z"}
+{"type": "message", "timestamp": "2027-01-01T10:12:18.000Z", "message": {"role": "user", "content": [{"type": "text", "text": "One more"}]}}
+{"type": "message", "timestamp": "2027-01-01T10:12:28.000Z", "message": {"role": "assistant", "stopReason": "toolUse", "content": [{"type": "toolCall", "id": "d", "name": "bash", "arguments": {"command": "ssh host uptime"}}]}}
+{"type": "message", "timestamp": "2027-01-01T10:12:33.000Z", "message": {"role": "toolResult", "toolCallId": "d", "toolName": "bash", "content": []}}
+{"type": "message", "timestamp": "2027-01-01T10:12:38.000Z", "message": {"role": "assistant", "stopReason": "toolUse", "content": [{"type": "toolCall", "id": "e", "name": "bash", "arguments": {"command": "sleep 5"}}]}}
+{"type": "message", "timestamp": "2027-01-01T10:12:43.000Z", "message": {"role": "toolResult", "toolCallId": "e", "toolName": "bash", "content": []}}
+{"type": "message", "timestamp": "2027-01-01T10:12:45.000Z", "message": {"role": "assistant", "stopReason": "stop", "content": [{"type": "text", "text": "Done"}]}}

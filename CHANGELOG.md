@@ -1,5 +1,15 @@
 # Changelog
 
+## [3.7.0] - 2027-01-01
+
+- Each finished worker's report now ends with a line on where its time went, such as
+  `timing: 8m54s model · 23m43s tools (browser 19m07s, ssh 4m28s, tests 7s) · slowest 6m08s`.
+- The orchestrator is woken, once per command, when a worker's command has run for 60 seconds without
+  output: which worker, how long, and the start of the command. `longCommandSeconds` in
+  `orchestrator.json` changes the limit; `0` turns it off.
+- New `bin/worker-timing <run id | session.jsonl> [--since <iso time>]` prints the full breakdown with
+  the three slowest commands. The live-iteration rule points at it.
+
 ## [3.6.0] - 2027-01-01
 
 - New rule, "Live iteration": while you watch the result and send small changes one after another,

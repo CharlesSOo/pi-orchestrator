@@ -31,7 +31,8 @@ There is no second package for the agents it starts: they run on the same machin
 | `reviewer` agent | May run checks, edits nothing, answers PASS or FAIL. |
 | `shell` agent | Runs a command in the background and wakes the session with its output and exit status. |
 | `fan-out` workflow | Several subagents at once: 3 at a time, one retry on a launch that failed for a passing reason, a row per task. |
-| Scripts | `bin/usage-report` (tokens per session folder) and `bin/close-child-tabs` (tabs of finished subagents; running ones stay). |
+| Scripts | `bin/usage-report` (tokens per session folder), `bin/worker-timing` (where a worker's time went) and `bin/close-child-tabs` (tabs of finished subagents; running ones stay). |
+| Timing notices | A `timing:` line on each finished worker's report, and a notice when a worker's command runs long without output. See [Measuring](#measuring). |
 
 ## The rules
 
@@ -86,6 +87,9 @@ this machine, plus an optional note on anything else that bears on the work:
 { "root": "/home/me/code", "note": "Has headless Chrome via the chrome MCP." }
 ```
 
+`longCommandSeconds` (default 60, `0` for off) is how long a worker's command may run without output
+before the orchestrator is told.
+
 The old `places` form, which listed other machines, is rejected with a message saying so.
 
 ## Settings worth having
@@ -136,13 +140,17 @@ your `AGENTS.md`:
 extensions/orchestrator.ts   adds the rules to the system prompt
 extensions/rex-session.ts    points REX_SESSION at "Agent sessions", where machine: "local" subagents open,
                              and sets up the sidebar (tests/rex-session.test.ts)
+extensions/worker-timing.ts  the timing line and the long-command notice (tests/worker-timing.test.ts)
 rules/orchestrator.md        the rules text
 src/rules.ts                 rendering the rules (tests/rules.test.ts)
+src/worker-timing.ts         splitting a worker's time, and spotting a silent command
+src/worker-runs.ts           reading pi-subagents' run files
 agents/reviewer.md           the reviewer
 agents/shell.md              the background command runner
 workflows/fan-out.js         several subagents at once
 bin/close-child-tabs         closes the subagent-* tabs of finished runs in "Agent sessions"
 bin/usage-report             token use per session folder on this machine
+bin/worker-timing            where a worker's time went
 ```
 
 ## Measuring
@@ -152,6 +160,18 @@ bin/usage-report 7             # last 7 days
 ```
 
 `ctx/turn` times `turns` is what uses up a usage window.
+
+```sh
+bin/worker-timing <run id>     # or a session.jsonl; --since <iso time> for a later part
+```
+
+It prints model time, tool time by kind (browser, tests, ssh, wait, other), idle time and the three
+slowest commands. The kind is a guess from the command's text. Tool calls sent together count once.
+
+The orchestrator gets the same in one line with each finished worker's report. It is also woken when
+a worker's command has had no output for `longCommandSeconds`, once per command. The check runs every
+15 seconds inside the orchestrator's Pi, for the runs that session started. Output counts when Pi
+sees it, so a command piped into `tail` is silent until it ends.
 
 ## Status
 
@@ -166,8 +186,7 @@ Not built yet:
 - **A measured before and after.** Token use is measured (`bin/usage-report`). There is no set of
   tasks with a pass or fail yet, so nothing shows what the rules change: the outcome, the turns,
   or how often agents get started.
-- **Time and trouble.** The orchestrator is not told how long an agent ran, and briefs do not ask
-  an agent what got in its way.
+- **Trouble.** Briefs do not ask an agent what got in its way.
 - **Closing finished tabs** is asked of the model today. A Rex script will do it.
 - **Public.** The repository is private, and it holds working notes (`TODO.md`, `docs/`) that are
   not part of the package.
