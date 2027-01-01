@@ -56,7 +56,9 @@ export function longCommandWatcher(dir: string, sessionFile: string, quietMs: nu
       trackCalls(run.open, added.lines);
       const worker = status.steps?.[0]?.label ?? status.steps?.[0]?.agent ?? "worker";
       for (const call of newlyQuiet(run.open, now, quietMs)) {
-        notices.push(`Long command: worker "${worker}" (run ${name}) has been in one ${call.name} call for ${duration(now - call.start)}, the last ${duration(now - call.lastOutput)} without output: ${call.command}`);
+        // Pi sends an empty update as a command starts, so output within a second of the start does not count.
+        const silent = call.lastOutput - call.start < 1000 ? "with no output" : `with no output for the last ${duration(now - call.lastOutput)}`;
+        notices.push(`worker "${worker}" (run ${name}): a command has run ${duration(now - call.start)} ${silent}: ${call.command}`);
       }
     }
     return notices;
@@ -66,7 +68,7 @@ export function longCommandWatcher(dir: string, sessionFile: string, quietMs: nu
 export default function (pi: ExtensionAPI) {
   const configPath = join(process.cwd(), "orchestrator.json");
   if (!existsSync(configPath)) return;
-  const quietMs = (parseConfig(readFileSync(configPath, "utf8")).longCommandSeconds ?? 60) * 1000;
+  const quietMs = (parseConfig(readFileSync(configPath, "utf8")).longCommandSeconds ?? 180) * 1000;
 
   // pi-subagents finds a notice in the session by its exact text, and sends it again when the text differs. So the
   // timing is saved in the notice's details, and added to the text only in what the model reads.

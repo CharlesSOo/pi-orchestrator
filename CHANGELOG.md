@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.7.1] - 2027-01-01
+
+- The long-command notice comes after 180 seconds without output, not 60: builds, test suites and
+  installs often take longer than a minute. It is worded as information: `worker "X" (run <id>): a
+  command has run 3m05s with no output: <start of the command>`.
+- The live-iteration rule no longer limits commands to about a minute. Long checks are split where
+  they can be, and the orchestrator is told when a command is silent for more than three minutes.
+
 ## [3.7.0] - 2027-01-01
 
 - Each finished worker's report now ends with a line on where its time went, such as

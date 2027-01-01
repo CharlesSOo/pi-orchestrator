@@ -87,7 +87,7 @@ this machine, plus an optional note on anything else that bears on the work:
 { "root": "/home/me/code", "note": "Has headless Chrome via the chrome MCP." }
 ```
 
-`longCommandSeconds` (default 60, `0` for off) is how long a worker's command may run without output
+`longCommandSeconds` (default 180, `0` for off) is how long a worker's command may run without output
 before the orchestrator is told.
 
 The old `places` form, which listed other machines, is rejected with a message saying so.

@@ -76,7 +76,9 @@ test("a command silent past the limit is reported once; output restarts the cloc
   expect(check(59_000)).toEqual([]);
   appendFileSync(events, event("update", "a", 30_000));
   expect(check(80_000)).toEqual([]);
-  expect(check(95_000)).toEqual([`Long command: worker "job" (run run-1) has been in one bash call for 1m35s, the last 1m05s without output: run a`]);
+  expect(check(95_000)).toEqual([`worker "job" (run run-1): a command has run 1m35s with no output for the last 1m05s: run a`]);
   expect(check(200_000)).toEqual([]);
+  appendFileSync(events, event("start", "c", 200_000) + event("update", "c", 200_002));
+  expect(check(265_000)).toEqual([`worker "job" (run run-1): a command has run 1m05s with no output: run c`]);
   expect(longCommandWatcher(dir, "/someone-else.jsonl", 60_000)(95_000)).toEqual([]);
 });

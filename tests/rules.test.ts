@@ -100,7 +100,7 @@ test("live iteration asks for the cheapest check per tweak, and Checking defers 
   expect(text).toContain("**Live iteration.**");
   expect(text).toContain("no browser check, screenshots, measurements, full test run or proof per tweak");
   expect(text).toContain("the tests run once, then");
-  expect(text).toContain("more than about a minute without output");
+  expect(text).toContain("silent for more than three minutes");
   expect(text).toContain("/bin/worker-timing <run id>`");
   expect(text).toContain("**Checking.** This is for a finished job; while I iterate live, see Live iteration.");
 });

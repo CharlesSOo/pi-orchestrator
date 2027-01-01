@@ -3,7 +3,7 @@
 /**
  * `orchestrator.json` in an orchestrator folder. All work happens on this machine: `root` is the
  * folder that holds its projects, `note` anything else that bears on the work, in a sentence.
- * `longCommandSeconds` is how long a worker's command may be silent before the orchestrator is told (default 60, 0 is off).
+ * `longCommandSeconds` is how long a worker's command may be silent before the orchestrator is told (default 180, 0 is off).
  */
 export interface Config {
   root: string;
