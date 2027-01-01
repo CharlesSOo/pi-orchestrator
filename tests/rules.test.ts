@@ -95,6 +95,15 @@ test("a worker has no time limit, in the rules and in fan-out", () => {
   expect(fanOut).toContain("const NO_DEADLINE = 2147483647;");
 });
 
+test("live iteration asks for the cheapest check per tweak, and Checking defers to it", () => {
+  const text = renderRules(template, config, env);
+  expect(text).toContain("**Live iteration.**");
+  expect(text).toContain("no browser check, screenshots, measurements, full test run or proof per tweak");
+  expect(text).toContain("the tests run once, then");
+  expect(text).toContain("more than about a minute without output");
+  expect(text).toContain("**Checking.** This is for a finished job; while I iterate live, see Live iteration.");
+});
+
 test("the todo rule appears only when the todo tool is active", () => {
   expect(renderRules(template, config, env)).not.toContain("todo_write");
   expect(renderRules(template, config, { ...env, hasTodo: true })).toContain("- Keep the run on the todo list (`todo_write`)");

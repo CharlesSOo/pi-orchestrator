@@ -1,5 +1,15 @@
 # Changelog
 
+## [3.6.0] - 2027-01-01
+
+- New rule, "Live iteration": while you watch the result and send small changes one after another,
+  each steer asks only for the change, the cheapest check that it still loads or builds, and a
+  commit. Browser checks, screenshots and full test runs wait for a checkpoint or the end of the
+  session. Measured on a real session, five small changes took 32 minutes, 15 of them in silent
+  browser checks nobody needed. "Checking" now says it is for a finished job.
+- In live iteration, no worker command runs for more than about a minute without output, and
+  changes that touch different files go to separate workers in their own worktrees.
+
 ## [3.5.0] - 2026-12-21
 
 - The orchestrator closes a worker's tab once it has reported the outcome, with
